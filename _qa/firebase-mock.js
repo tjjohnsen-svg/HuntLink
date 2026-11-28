@@ -7,7 +7,8 @@ const setInterval=fn=>tick=fn, app={}, getAuth=()=>({authStateReady:async()=>{}}
 const signInAnonymously=async a=>a.currentUser={uid:'synthetic'},signOut=async a=>a.currentUser=null;
 const set=async(path,v)=>{if(path.startsWith('members/')&&v!=='test-only')throw Object.assign(Error(),{code:'PERMISSION_DENIED'});if(path.startsWith('locations/')){if(failWrite)throw Error('test write'); records.push(v); if(lagWrite)await new Promise(r=>deferredWrite=r)}};
 const remove=async path=>{removals.push(path);if(removeError)throw Object.assign(Error(),{code:removeError});if(held)await new Promise(r=>delayDelete=r)};
-const serverTimestamp=()=>now,get=async()=>({}),onDisconnect=()=>({remove:async()=>{arms++}});
+const updates=[],update=async(_,v)=>{updates.push(v)};
+const serverTimestamp=()=>now,get=async()=>({val:()=>null,exists:()=>false}),onDisconnect=()=>({remove:async()=>{arms++}});
 let denyGroup, speech;
 window.SpeechRecognition=class {
  constructor(){speech=this;}

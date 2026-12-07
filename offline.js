@@ -7,7 +7,11 @@ const $ = id => document.getElementById(id);
 const topo = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'USGS The National Map';
 const map = L.map('map', {minZoom: 5, maxZoom: 18}).setView([46.4,-117.4], 6);
-const onlineTiles = L.tileLayer(topo, {attribution, maxNativeZoom: 16, maxZoom: 18});
+const onlineTiles = L.tileLayer(topo, {attribution, maxNativeZoom: 16, maxZoom: 18, crossOrigin: true});
+const aerialOnline = L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', {attribution:'USGS The National Map / USDA', maxNativeZoom: 16, maxZoom: 18, crossOrigin: true});
+// Topo or satellite: one tap, remembered on this phone (shared with the group map). Topo on a first visit.
+let base = 'topo';
+try { if (localStorage.getItem('huntlinkBase')==='satellite') base='satellite'; } catch {}
 const footprint = L.rectangle([[0,0],[0,0]], {color:'#9b3900',weight:3,fill:false,interactive:false});
 L.control.scale({metric:false}).addTo(map);
 const wind = addWind(map);
@@ -135,11 +139,40 @@ function createPlan(center,state) {
   }
   return {state, bounds:[box.getSouthWest(),box.getNorthEast()], tiles};
 }
+function applyBase() {
+  const sat = base==='satellite';
+  if (viewing) {
+    // Saved areas are topo; satellite shows on top where this phone has it (online or kept from earlier viewing).
+    onlineTiles.remove();
+    if (sat) aerialOnline.addTo(map).bringToFront(); else aerialOnline.remove();
+  } else if (sat) { onlineTiles.remove(); aerialOnline.addTo(map); }
+  else { aerialOnline.remove(); onlineTiles.addTo(map); }
+  $('layersTool').querySelector('span').textContent = sat ? 'Topo' : 'Satellite';
+  $('layersTool').setAttribute('aria-label','Switch to '+(sat?'topo':'satellite')+' map');
+}
+$('layersTool').onclick = () => {
+  base = base==='satellite' ? 'topo' : 'satellite';
+  try { localStorage.setItem('huntlinkBase',base); } catch {}
+  applyBase();
+};
+// The download outline and its size estimate show only while More is open.
+const planning = () => !$('morePanel').hidden;
+$('moreTool').onclick = () => {
+  const open = $('morePanel').hidden;
+  $('morePanel').hidden = !open; $('moreTool').setAttribute('aria-expanded',String(open));
+  if (!viewing) updatePlan();
+};
+$('askTool').addEventListener('click',()=>{ if (!$('morePanel').hidden) $('moreTool').click(); });
 function updatePlan() {
   if (viewing || controller || !states) return;
   const center = map.getCenter(), state = stateAt(center);
   plan = state && map.getZoom() >= 12 ? createPlan(center,state) : null;
   $('download').disabled = !plan;
+  if (!planning()) {
+    footprint.remove();
+    $('status').textContent = 'Maps you look at with signal stay on this phone, so you can use them without signal.';
+    return;
+  }
   if (!plan) {
     footprint.remove();
     $('status').textContent = navigator.onLine ? 'Pan to an area in Idaho, Washington, Montana or Oregon and zoom in to select it.' : 'Connect to the internet to select and download a topo area.';
@@ -248,13 +281,13 @@ async function showStorage() {
   $('redownload').hidden=!age; note.hidden=!note.querySelector('span').textContent;
 }
 function showSaved() {
-  viewing=true; listAreas(); rememberLast(area.id).catch(()=>{}); waypoints.show(); onlineTiles.remove(); footprint.remove(); localTiles?.remove();
+  viewing=true; listAreas(); rememberLast(area.id).catch(()=>{}); waypoints.show(); onlineTiles.remove(); aerialOnline.remove(); footprint.remove(); localTiles?.remove();
   const bounds=L.latLngBounds(area.bounds);
   map.setMinZoom(12); map.setMaxBounds(bounds.pad(0.15));
   map.fitBounds(bounds,{maxZoom:15,animate:false});
   localTiles=new SavedTiles({areaId:area.id,bounds,noWrap:true,minZoom:12,maxNativeZoom:16,maxZoom:18,attribution}).addTo(map);
   localTiles.on('tileerror',()=>{if(viewing)$('status').textContent='A saved tile is missing or unreadable. Download this area again before leaving coverage.';});
-  footprint.setBounds(bounds).addTo(map);
+  footprint.setBounds(bounds).addTo(map); applyBase();
   parcels.remove().clearLayers();
   $('landToggle').checked=true;
   $('landLabel').textContent='Show saved public land';
@@ -279,7 +312,7 @@ function choose() {
   $('landToggle').checked=true;
   viewing=false; waypoints.hide(); stopGPS(); $('gps').textContent=''; $('storageNote').hidden=true;
   localTiles?.remove(); map.setMaxBounds(null); map.setMinZoom(5);
-  onlineTiles.addTo(map); listAreas(); controls(); updatePlan();
+  applyBase(); listAreas(); controls(); updatePlan();
 }
 const samePlan=(a,b)=>a.state===b.state && L.latLngBounds(a.bounds).equals(L.latLngBounds(b.bounds),1e-9);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));

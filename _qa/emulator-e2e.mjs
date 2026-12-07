@@ -71,7 +71,7 @@ ok(cached,'service worker cached Leaflet and all three Firebase modules');
 ok(true,'app loads and joins with gstatic/unpkg blocked (bundled Leaflet + Firebase)');
 const B=await user('bob',{latitude:45.003,longitude:-115.002,accuracy:12}); await join(B,'Bob');
 await A.page.click('#share'); await A.page.waitForTimeout(3000);
-ok((await tone(A))==='tone-live' && (await txt(A,'status')).includes('Sharing live'),'status bar live: '+await txt(A,'status')+' | '+await txt(A,'statusDetail'));
+ok((await tone(A))==='tone-live' && (await txt(A,'status')).includes('Sharing live'),'status bar live: '+await txt(A,'status'));
 await B.page.waitForFunction(()=>document.getElementById('friends').textContent.includes('Alice'),null,{timeout:15000});
 await B.page.click('#locate'); await B.page.waitForTimeout(2000);
 const bl=await friends(B); ok(/Alice Smith · GPS fix \d+s ago · ±26 ft · \d+ yd (N|NE|E|SE|S|SW|W|NW)/.test(bl),'list shows color/initials row with distance: '+bl);

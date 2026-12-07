@@ -278,7 +278,8 @@ removeError='PERMISSION_DENIED';$('logout').click();await flush();ok(!pendingLea
 await join('test-only');const wakeBase=wakeRequests,releaseBase=wakeReleases;
 $('share').click();sample();await flush();
 ok(sharing&&records.length>0&&localStorage.getItem('huntlinkSharing')?.includes('synthetic'),'sharing intent remembered');
-ok(wakeRequests===wakeBase+1&&$('statusDetail').textContent.includes('Screen kept on'),'screen kept on while sharing');
+ok(wakeRequests===wakeBase+1,'screen kept on while sharing');
+ok(!$('statusDetail'),'no GPS detail line under the status');
 ok($('statusBar').className==='tone-live','status bar shows live');
 const sent=records.length;
 gpsError({code:3,message:'Timeout expired'});await flush();
@@ -318,7 +319,7 @@ ok($('shareFor').value==='0'&&$('shareFor').options[0].textContent.includes('unt
 $('shareFor').value='2';$('shareFor').dispatchEvent(new Event('change'));
 ok(localStorage.getItem('huntlinkShareFor')==='2','auto-stop choice remembered on this phone');
 $('share').click();sample();await flush();
-ok(sharing&&$('statusDetail').textContent.includes('Stops automatically at'),'status shows when sharing will stop');
+ok(sharing&&$('shareUntilNote').textContent.includes('Stops at'),'status shows when sharing will stop');
 ok(!$('sharingOptions').hidden&&$('sharingOptions').contains($('shareFor')),'auto-stop shows with the sharing options while sharing');
 ok(JSON.parse(localStorage.getItem('huntlinkSharing')).until===now+2*3600000,'sharing intent keeps the stop time for a restart');
 tick();ok($('whoSeesText').textContent.includes('You are sharing now'),'who can see you says you are sharing');

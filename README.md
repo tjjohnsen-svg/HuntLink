@@ -9,7 +9,8 @@ Free for solo use (offline maps, waypoints, wind, solo GPS). A one-time $5 unloc
 | --- | --- |
 | Group sign-in, live map and voluntary sharing | `index.html` |
 | Public-land parcels and map styling | `public-land.js` |
-| Offline area selection, downloads and private GPS | `offline.html`, `offline.js`, `offline-states.json` |
+| Solo map: topo/satellite, area downloads, private GPS | `offline.html`, `offline.js`, `offline-states.json` |
+| Keeping viewed map tiles for no-signal use (up to 3,000 tiles, least recently viewed dropped first) | `sw.js` |
 | Private named waypoints | `waypoints.js` |
 | Hunt Assistant (answers on the phone, no AI service) | `assistant.js` |
 | Current wind arrow (US National Weather Service, no key) | `wind.js` |

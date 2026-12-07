@@ -47,8 +47,9 @@ async function js(expression){const r=await call('Runtime.evaluate',{expression,
 async function until(expr){for(let i=0;i<170;i++){try{if(await js(expr))return;}catch{}await new Promise(r=>setTimeout(r,100));}throw Error(expr+' => '+await js("document.body?.innerText"));}
 async function close(){await call('Target.closeTarget',{targetId:tab},null);sid=undefined;}
 try {
- await page(base+'offline.html');await until("document.querySelector('#status')?.textContent.includes('Pan')");
- assert(await js("document.title==='Offline topo · HuntLinq' && !document.body.innerText.includes('HuntLink')"));
+ await page(base+'offline.html');await until("document.querySelector('#status')?.textContent.includes('Maps you look at')");
+ await js("moreTool.click();true");await until("document.querySelector('#status')?.textContent.includes('Pan')");
+ assert(await js("document.title==='Solo map · HuntLinq' && !document.body.innerText.includes('HuntLink')"));
  const manifest=await js("fetch('manifest.webmanifest').then(r=>r.json())");
  assert(manifest.name==='HuntLinq' && manifest.short_name==='HuntLinq');
  assert(manifest.icons.some(i=>i.purpose==='maskable'&&i.sizes==='512x512'),'manifest has a maskable icon');

@@ -24,6 +24,7 @@ const server=createServer(async(req,res)=>{
  const type=file.endsWith('.js')?'application/javascript':file.endsWith('.html')?'text/html':file.endsWith('.css')?'text/css':'application/json';
  let data=await readFile(root+'/'+file);
  if(file==='public-land.js')data=data.toString().replace(/https:\/\/services.arcgis.com[^']+query/, '/parcels');
+ if(file==='sw.js')data=data.toString().replace('const TILE_CAP = 3000;','const TILE_CAP = 40;').replace('++added % 100','++added % 10');
  if(file==='offline.js')data=data.toString().replace('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile','/tiles').replace("const map = L.map","const map = window.testMap = L.map");
  res.writeHead(200,{'Content-Type':type});res.end(data);
  }catch{res.writeHead(404);res.end();}
@@ -36,7 +37,8 @@ const shots=process.env.HUNTLINQ_SHOTS||root;
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 const browser=await chromium.launch({channel:'chrome'});
 const ctx=await browser.newContext({...devices['Pixel 7'],geolocation:{latitude:43.615,longitude:-116.202,accuracy:8},permissions:['geolocation']});
-await ctx.route(/basemap\.nationalmap\.gov|services\.arcgis\.com/,r=>r.abort());
+// Real USGS satellite tiles are used for the tile-cache check (public imagery at the synthetic test spot); topo is served locally.
+await ctx.route(/services\.arcgis\.com/,r=>r.abort());
 // Synthetic National Weather Service answers: US points get 7 mph from the WSW; anything else is outside the US (404).
 let weatherCalls=[];
 await ctx.route(/api\.weather\.gov/,r=>{
@@ -50,9 +52,13 @@ const p=await ctx.newPage();p.on('pageerror',e=>{console.log('PAGEERROR',e.messa
 const names=[];p.on('dialog',d=>d.type()==='prompt'?d.accept(names.shift()??''):d.accept());
 const js=f=>p.evaluate(f);
 await p.goto(base+'offline.html');
+await p.waitForFunction(()=>document.getElementById('status')?.textContent.includes('Maps you look at with signal stay on this phone'));
+ok(await js(()=>!document.querySelector('.leaflet-overlay-pane path')&&document.getElementById('download').offsetParent===null),'the solo map opens plain: no download box or button until More');
+await p.click('#moreTool');
 await p.waitForFunction(()=>document.getElementById('status')?.textContent.includes('Pan'));
 await p.click('#locate');await p.waitForFunction(()=>document.getElementById('gps').textContent.includes('Private')&&!document.getElementById('download').disabled);
 await p.click('#download');await p.waitForFunction(()=>document.getElementById('status').textContent.includes('Idaho · Saved topo'),null,{timeout:60000});
+await p.click('#moreTool');
 ok(await js(()=>document.querySelectorAll('.leaflet-publicLand-pane path').length>0),'Idaho area saved with public-land parcels');
 // Screen points: one on a parcel, one on plain topo, both inside the saved area and clear of other controls.
 const findSpots=()=>js(()=>{
@@ -105,7 +111,7 @@ await p.click('#locate');await p.waitForFunction(()=>!document.querySelector('.w
 ok(await js(()=>{const b=document.querySelector('.wind-badge');return !b.hidden&&b.textContent.includes('7 mph')&&b.querySelector('svg').style.transform.includes('427.5deg');}),'wind arrow and speed show on the map (7 mph from WSW, arrow points downwind)');
 ok(weatherCalls.some(u=>u.includes('/points/43.62,-116.20'))&&!weatherCalls.some(u=>/\d\.\d{3}/.test(u.split('/points/')[1]||'')),'only the spot rounded to 2 decimals is sent to the weather service');
 // P0-3 Hunt Assistant with no group: says so, offers help, answers wind; never silent.
-await p.click('#askTool');await p.waitForSelector('#askSheet:not([hidden])');
+await p.click('#moreTool');await p.click('#askTool');await p.waitForSelector('#askSheet:not([hidden])');
 const ask=async q=>{await p.fill('#askSheet input',q);await p.press('#askSheet input','Enter');await p.waitForTimeout(400);return js(()=>document.querySelector('#askSheet').innerText);};
 const first=await js(()=>document.querySelector('#askSheet').innerText);
 ok(/Hunt Assistant/.test(first)&&/What can you do\?/.test(first),'assistant opens titled Hunt Assistant with a "What can you do?" choice');
@@ -128,7 +134,7 @@ ok(await js(()=>/reaches 90 days old in 10 days/.test(storageNote.textContent)&&
 await p.locator('#storageNote').scrollIntoViewIfNeeded();await p.screenshot({path:shots+'/13-map-age-warning.png'});
 await p.click('#redownload');
 ok(await js(()=>/Same area selected/.test(document.getElementById('status').textContent)&&!download.hidden),'Download again selects the same area for a fresh download');
-await p.click('#saved');await p.waitForFunction(()=>document.getElementById('status').textContent.includes('Saved topo'));
+await p.click('#moreTool');await p.click('#saved');await p.waitForFunction(()=>document.getElementById('status').textContent.includes('Saved topo'));await p.click('#moreTool');
 // P1-4 offline: no network at all, reload, saved map + GPS dot still work; wind hides.
 await ctx.setOffline(true);
 await p.reload();await p.waitForFunction(()=>document.getElementById('status')?.textContent.includes('Idaho · Saved topo'),null,{timeout:20000}).catch(()=>{});
@@ -143,5 +149,28 @@ await ctx.setOffline(false);
 await ctx.setGeolocation({latitude:51.05,longitude:-114.07,accuracy:8});
 await p.click('#stopGps');await p.click('#locate');await p.waitForTimeout(1500);
 ok(await js(()=>document.querySelector('.wind-badge').hidden),'outside the US the wind arrow is hidden');
+// Solo map: Topo/Satellite remembered, and satellite pieces viewed with signal are kept by the service worker
+// (its cap is patched down to 40 tiles here so trimming can be checked).
+await p.click('#stopGps');
+await p.click('#moreTool');await p.click('#choose');await p.click('#moreTool');
+await p.click('#layersTool');
+ok(await js(()=>layersTool.textContent.trim()==='Topo'&&localStorage.getItem('huntlinkBase')==='satellite'),'one tap switches the solo map to satellite, remembered');
+await p.reload();await p.waitForFunction(()=>document.getElementById('layersTool').textContent.trim()==='Topo',null,{timeout:15000}).catch(()=>{});
+ok(await js(()=>layersTool.textContent.trim()==='Topo'),'after a reload the solo map opens on satellite again (last used)');
+const satTiles=()=>js(()=>[...document.querySelectorAll('img.leaflet-tile')].filter(i=>i.src.includes('USGSImageryOnly')&&i.complete&&i.naturalWidth>0).length);
+const cached=()=>js(async()=>{const name=(await caches.keys()).find(k=>k.startsWith('huntlinq-map-tiles:'));if(!name)return [];return (await (await caches.open(name)).keys()).map(r=>r.url);});
+for(const [lat,lng,z] of [[43.60,-116.20,13],[43.62,-116.18,14],[43.58,-116.25,13],[43.615,-116.202,15]]){await p.evaluate(([a,b,c])=>testMap.setView([a,b],c,{animate:false}),[lat,lng,z]);await p.waitForTimeout(2500);}
+ok(await satTiles()>0,'satellite tiles load online');
+await p.waitForTimeout(2000);
+const kept=await cached();
+const lastView=await js(()=>[...document.querySelectorAll('img.leaflet-tile')].filter(i=>i.src.includes('USGSImageryOnly')).map(i=>i.src));
+console.log('tiles kept',kept.length);
+ok(kept.length>0&&kept.length<=50,'viewed tiles are kept, and trimmed to the cap ('+kept.length+' kept, cap 40 here)');
+ok(lastView.filter(u=>kept.includes(u)).length>=Math.min(lastView.length,10),'the most recently viewed tiles are the ones kept');
+await ctx.setOffline(true);
+await p.reload();await p.waitForTimeout(4000);
+ok(await satTiles()>0,'with no signal, the satellite area viewed earlier still shows');
+await p.screenshot({path:shots+'/17-solo-satellite-no-signal.png'});
+await ctx.setOffline(false);
 console.log('FAILURES '+fails);
 await browser.close();server.close();process.exit(fails?1:0);

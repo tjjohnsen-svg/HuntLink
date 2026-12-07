@@ -7,10 +7,10 @@ HuntLinq now lets anyone start their own private group and invite people with a 
 | Path | What it holds | Who can read it |
 | --- | --- | --- |
 | `groups/<id>/info` | Group name, leader, current invite key and 3-day code | Members of that group |
-| `groups/<id>/members/<uid>` | Each member's name and role (leader or member) | Members of that group |
+| `groups/<id>/members/<uid>` | Each member's name and role (the creator is the leader; the app no longer makes extra leaders) | Members of that group |
 | `groups/<id>/locations/<uid>` | Latest shared spot, same fields as before | Members of that group |
 | `invites/<key>` | Group name, who started it, members' names, for the join preview | Anyone who knows the key (never listed) |
-| `groups/<id>/pending/<uid>` | Requests to join while a leader approves new people | Group leaders, and the person asking |
+| `groups/<id>/pending/<uid>` | Requests to join from when leaders could ask to approve people (no longer offered; a leader's phone turns it off and lets anyone waiting in) | Group leaders, and the person asking |
 | `groups/<id>/removed/<uid>` | Phones a leader removed, so the link can't let them back in | Group leaders |
 | `groups/<id>/lock` | Optional lock password (no longer offered in the app to keep things simple; a leader who already set one can still turn it off, and members still unlock with it) | Nobody (the server only compares it) |
 | `groups/<id>/unlocked/<uid>` | The password each phone last entered, checked against `lock` | Nobody |

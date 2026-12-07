@@ -180,44 +180,35 @@ await openHunters(A);
 ok(!(await txt(A,'#friends')).includes('Old Timer'),'a new group never sees the original group');
 
 
-// 10. Leader controls: approval, let in, decline.
+// 10. No approval step: anyone with the password or link joins. A group that still has approval on from before
+// is switched off by the leader's phone, and anyone left waiting is let in.
 await openGroupPanel(A);
 ok(await visible(A,'#leaderTools') && !(await visible(B,'#leaderTools')),'leader settings show only for leaders');
-await A.page.check('#approvalToggle');
-await A.page.waitForFunction(()=>document.getElementById('leaderStatus').textContent.includes('wait for a leader'),null,{timeout:10000});
+ok(!(await A.page.locator('#approvalToggle').count()),'no "Ask me before new people join" setting');
 await shot(A,'08-leader-settings');
 const link2=await A.page.locator('#inviteLink').inputValue();
+const key2=link2.split('#join=')[1];
+await A.page.goto('about:blank');
+await admin('PATCH','',{['groups/'+g+'/info/approval']:true,['invites/'+key2+'/ask']:true});
 const G=await user('gail',{latitude:45.004,longitude:-115.001,accuracy:6},{url:link2});
 await G.page.waitForFunction(()=>document.getElementById('joinGo').textContent==='Ask to join',null,{timeout:15000});
-ok((await txt(G,'#joinWho')).includes('approves new members'),'preview says the leader approves new members');
 await G.page.fill('#joinName','Gail'); await G.page.click('#joinGo');
 await G.page.waitForSelector('#waiting:not([hidden])',{timeout:10000});
-ok((await txt(G,'#waitingWho')).includes('TJ will let you in'),'requester sees Request sent');
-await shot(G,'09-request-sent');
-await G.page.reload(); await G.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000});
-ok(await visible(G,'#waiting'),'request survives closing and reopening the app');
-await A.page.waitForFunction(()=>document.getElementById('pendingList').textContent.includes('Gail'),null,{timeout:10000});
-ok(await visible(A,'#pendingBox'),'leader sees Gail waiting');
-await A.page.locator('#pendingBox').scrollIntoViewIfNeeded(); await shot(A,'10-waiting-to-join');
-await A.page.click('#pendingList button.primary');
+ok(true,'with an old approval setting still on, Gail is waiting');
+await A.page.goto(APP); await A.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000}); await waitMap(A);
 await waitMap(G);
-ok((await txt(G,'#groupLabel'))==='Elk camp 2026','Let in opens the map on the requester phone');
+ok((await txt(G,'#groupLabel'))==='Elk camp 2026',"the leader's phone lets a waiting joiner in automatically");
+await new Promise(r=>setTimeout(r,1500));
+ok((await db('groups/'+g+'/info/approval'))===false && (await db('invites/'+key2+'/ask'))!==true,"the leader's phone turns the old approval setting off");
 const H=await user('hank',{latitude:45.004,longitude:-115.002,accuracy:6},{url:link2});
-await H.page.waitForFunction(()=>document.getElementById('joinGo').textContent==='Ask to join',null,{timeout:15000});
-await H.page.fill('#joinName','Hank'); await H.page.click('#joinGo'); await H.page.waitForSelector('#waiting:not([hidden])',{timeout:10000});
-await A.page.waitForFunction(()=>document.getElementById('pendingList').textContent.includes('Hank'),null,{timeout:10000});
-await A.page.click('#pendingList li:has-text("Hank") button:has-text("Decline")');
-await H.page.waitForSelector('#start:not([hidden])',{timeout:10000});
-ok((await txt(H,'#startNote')).includes("wasn't accepted"),'declined requester is told plainly');
-await A.page.uncheck('#approvalToggle');
+await H.page.waitForFunction(()=>document.getElementById('joinGo').textContent==='Join group',null,{timeout:15000});
+await H.page.fill('#joinName','Hank'); await H.page.click('#joinGo'); await waitMap(H);
+ok((await txt(H,'#groupLabel'))==='Elk camp 2026','after that, people join directly with the link');
 
-// 11. Co-leader and remove.
+// 11. One leader (the creator), who can remove people.
+await openGroupPanel(A);
 await A.page.waitForFunction(()=>document.getElementById('memberList').textContent.includes('Gail'),null,{timeout:10000});
-await A.page.click('#memberList li:has-text("Gail") button:has-text("Make leader")');
-await G.page.waitForFunction(()=>!document.getElementById('leaderTools').hidden||true,null,{timeout:2000});
-await openGroupPanel(G);
-await G.page.waitForSelector('#leaderTools:not([hidden])',{timeout:10000});
-ok(true,'a co-leader gets the leader settings');
+ok(!(await txt(A,'#memberList')).includes('Make leader'),'no Make leader button: the creator is the only leader');
 await A.page.click('#memberList li:has-text("Dave") button:has-text("Remove")');
 await B.page.waitForSelector('#start:not([hidden])',{timeout:15000});
 ok((await txt(B,'#startNote')).includes("You're no longer in Elk camp 2026"),'removed hunter is told plainly and the map closes');
@@ -263,31 +254,17 @@ await A.page.waitForFunction(()=>document.getElementById('leaderStatus').textCon
 await I.page.reload(); await I.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000}); await waitMap(I);
 ok(!(await visible(I,'#unlock')),'with the group password off, the map opens straight away again');
 
-// 14. Several groups on one phone: switch without a new invite.
-await closeTools(I); await I.page.click('#share');
-await I.page.waitForFunction(()=>document.getElementById('share').textContent.includes('Stop sharing'),null,{timeout:15000});
-await I.page.waitForTimeout(3000);
-ok(Object.values(await db('groups/'+g+'/locations')||{}).some(x=>x.name==='Ivy'),'Ivy is sharing in Elk camp before switching');
-await openGroupPanel(I);
-
-await I.page.click('#switchGroup');
-await I.page.waitForSelector('#start:not([hidden])',{timeout:10000});
-ok((await txt(I,'#startNote')).includes("still in Elk camp 2026"),'switching says you stay in the group');
-await I.page.waitForTimeout(2000);
-ok(!Object.values(await db('groups/'+g+'/locations')||{}).some(x=>x.name==='Ivy'),'switching stops sharing in the old group');
-ok((await txt(I,'#myGroupList')).includes('Open Elk camp 2026'),'Start screen lists your groups');
-await I.page.click('#startGroup'); await I.page.fill('#groupNameInput','Ivy scouting'); await I.page.fill('#createName','Ivy'); await I.page.click('#createGo'); await I.page.waitForSelector('#created:not([hidden])'); await I.page.click('#createdGo'); await waitMap(I);
-ok((await txt(I,'#groupLabel'))==='Ivy scouting','a member of one group can start a second group');
-await openGroupPanel(I); await I.page.click('#switchGroup');
-await I.page.waitForSelector('#start:not([hidden])',{timeout:10000});
-await shot(I,'13-your-groups');
-ok((await txt(I,'#myGroupList')).includes('Open Ivy scouting') && (await txt(I,'#myGroupList')).includes('Open Elk camp 2026'),'both groups are listed');
-await I.page.click('#myGroupList button:has-text("Elk camp 2026")'); await waitMap(I);
-ok((await txt(I,'#groupLabel'))==='Elk camp 2026','switching back opens the map with no new invite');
-await openGroupPanel(I);
-await I.page.waitForFunction(()=>document.getElementById('memberList').textContent.includes('Gail'),null,{timeout:10000}).catch(()=>{});
-ok((await txt(I,'#memberList')).includes('Gail') && !(await txt(I,'#memberList')).includes('Ivy scouting'),'Elk camp members show again after switching back');
+// 14. One group at a time. A phone left with several groups by the old switcher lands on the latest one.
+ok(!(await I.page.locator('#switchGroup').count()) && !(await I.page.locator('#myGroupList').count()),'no Switch group button or group list');
+await I.page.evaluate(()=>{const now=JSON.parse(localStorage.getItem('huntlinkGroup'));localStorage.setItem('huntlinkGroups',JSON.stringify([now,{g:'old-other-group',name:'Old other group',me:'Ivy'}]));localStorage.removeItem('huntlinkGroup');});
 await I.page.reload(); await I.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000}); await waitMap(I);
-ok((await txt(I,'#groupLabel'))==='Elk camp 2026','a relaunch opens the group you used last');
+ok((await txt(I,'#groupLabel'))==='Elk camp 2026','a phone that had several groups opens the one it used last');
+ok((await I.page.evaluate(()=>JSON.parse(localStorage.getItem('huntlinkGroups')).length))===1,'and then remembers only that one');
+await I.page.click('#moreTool'); await I.page.click('#logout');
+await I.page.waitForSelector('#start:not([hidden])',{timeout:15000});
+await I.page.click('#startGroup'); await I.page.fill('#createName','Ivy'); await I.page.fill('#groupNameInput','Ivy scouting'); await I.page.click('#createGo'); await I.page.waitForSelector('#created:not([hidden])'); await I.page.click('#createdGo'); await waitMap(I);
+ok((await txt(I,'#groupLabel'))==='Ivy scouting','to change groups: Leave group, then create or join another');
+await I.page.reload(); await I.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000}); await waitMap(I);
+ok((await txt(I,'#groupLabel'))==='Ivy scouting','a relaunch opens the group you are in');
 log('FAILURES',fails,'· screenshots in',shotDir);
 await browser.close(); server.close(); process.exit(fails?1:0);

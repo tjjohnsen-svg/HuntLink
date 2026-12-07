@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const work=await mkdtemp(path.join(tmpdir(),'huntlink-e2e-'));
-for(const file of ['index.html','offline.html','privacy.html','offline.js','public-land.js','map-nav.css','waypoints.js','good-shit.js','offline-states.json','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','vendor']) await cp(path.join(root,file),path.join(work,file),{recursive:true});
+for(const file of ['index.html','offline.html','privacy.html','offline.js','public-land.js','map-nav.css','waypoints.js','assistant.js','wind.js','help.html','offline-states.json','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','vendor']) await cp(path.join(root,file),path.join(work,file),{recursive:true});
 let page=await readFile(work+'/index.html','utf8');
 const swap=(a,b)=>{if(!page.includes(a))throw Error('patch failed: '+a);page=page.replace(a,b);};
 swap("import { getAuth, signInAnonymously, signOut }","import { getAuth, signInAnonymously, signOut, connectAuthEmulator }");
@@ -71,7 +71,7 @@ ok(cached,'service worker cached Leaflet and all three Firebase modules');
 ok(true,'app loads and joins with gstatic/unpkg blocked (bundled Leaflet + Firebase)');
 const B=await user('bob',{latitude:45.003,longitude:-115.002,accuracy:12}); await join(B,'Bob');
 await A.page.click('#share'); await A.page.waitForTimeout(3000);
-ok((await tone(A))==='tone-live' && (await txt(A,'status')).includes('Sharing live'),'status bar live: '+await txt(A,'status')+' | '+await txt(A,'statusDetail'));
+ok((await tone(A))==='tone-live' && (await txt(A,'status')).includes('Sharing live'),'status bar live: '+await txt(A,'status'));
 await B.page.waitForFunction(()=>document.getElementById('friends').textContent.includes('Alice'),null,{timeout:15000});
 await B.page.click('#locate'); await B.page.waitForTimeout(2000);
 const bl=await friends(B); ok(/Alice Smith · GPS fix \d+s ago · ±26 ft · \d+ yd (N|NE|E|SE|S|SW|W|NW)/.test(bl),'list shows color/initials row with distance: '+bl);
@@ -98,7 +98,7 @@ const heldSpot=(await admin('GET','locations/'+aliceUid))?.updatedAt; await A.pa
 ok((await admin('GET','locations/'+aliceUid))?.updatedAt===heldSpot,'sharing did not restart before the password was entered');
 await mkdir(notes,{recursive:true}); await A.page.screenshot({path:notes+'login-return.png'});
 await enterAgain(A,'wrong-password');
-ok(!(await A.page.locator('#app').isVisible()) && (await txt(A,'error')).includes('Incorrect'),'wrong password on return is refused: '+await txt(A,'error'));
+ok(!(await A.page.locator('#app').isVisible()) && (await txt(A,'error')).includes('Wrong password'),'wrong password on return is refused: '+await txt(A,'error'));
 await enterAgain(A); await A.page.waitForTimeout(1500);
 ok((await txt(A,'share')).includes('Stop sharing'),'sharing resumes after the password is entered again: '+await txt(A,'status'));
 // 6/7. offline: Alice drops signal -> stays as last-known on Bob's map
@@ -140,7 +140,7 @@ await D.ctx.close();
 // 4. password rotation -> clear message
 await admin('PUT','config/groupPassword','synthetic-pass-3');
 await B.page.reload(); await enterAgain(B,PW,false);
-ok(!(await B.page.locator('#app').isVisible()) && (await txt(B,'error')).includes('Incorrect'),'old password refused after rotation: '+await txt(B,'error'));
+ok(!(await B.page.locator('#app').isVisible()) && (await txt(B,'error')).includes('Wrong password'),'old password refused after rotation: '+await txt(B,'error'));
 await enterAgain(B,'synthetic-pass-3',true); ok(await B.page.locator('#app').isVisible(),'new password lets the hunter back in');
 await admin('PUT','config/groupPassword',PW);
 // 3. vendor files blocked -> watchdog
@@ -150,7 +150,7 @@ ok((await txt(E,'startNote')).includes("HuntLinq couldn't finish loading") && aw
 await E.page.screenshot({path:shots+'05-load-failure.png'});
 await A.page.screenshot({path:shots+'06-alice.png'});
 // Leave group still works after a return, and the next launch starts blank
-await A.page.click('#logout'); await A.page.waitForTimeout(3000);
+await A.page.click('#moreTool'); await A.page.click('#logout'); await A.page.waitForTimeout(3000);
 ok((await admin('GET','members/'+aliceUid))===null && !(await admin('GET','locations/'+aliceUid)),'leave group removes membership and location');
 await A.page.reload(); await A.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:15000});
 ok((await val(A,'name'))==='' && !(await A.page.locator('#loginNote').isVisible()),'after leaving, the next launch has a blank name and no welcome-back note');

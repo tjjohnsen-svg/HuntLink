@@ -8,39 +8,47 @@
 <meta name="apple-mobile-web-app-title" content="HuntLinq">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
-<title>Offline topo · HuntLinq</title>
+<title>Solo map · HuntLinq</title>
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#192b23;color:#fff;font:16px system-ui,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}
 header,section{padding:10px 14px}header,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}h1{font-size:21px;margin:0}header a{margin-left:auto;color:#daf5d9}#map{flex:1;min-height:120px;background:#45584f}
 section{padding-bottom:max(12px,env(safe-area-inset-bottom));max-height:50vh;overflow:auto}p{margin:4px 0 8px}button{padding:10px 12px;border:0;border-radius:8px;background:#e8eee9;color:#192b23;font:600 15px system-ui;cursor:pointer}button.primary{background:#c7e79a}button:disabled{opacity:.55}#status,#gps{font-size:14px}progress{width:100%}
 #areaPick,#groupOption,#sizeOption{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0;font-size:15px}#areaList,#areaSize{font:inherit;padding:8px;max-width:100%}#groupOption input{width:22px;height:22px}#waypoints{margin:8px 0}#waypoints summary{cursor:pointer;padding:8px 0;font-weight:650}#waypoints select{font:inherit;max-width:100%;padding:8px;margin:6px 0}#waypointHint,#returnInfo{font-size:14px}#returnInfo:empty{display:none}
+#morePanel{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#263c30;border-radius:8px;padding:10px;margin:4px 0 8px}#morePanel>:is(label,p,#areaPick){grid-column:1/-1;margin:0}#morePanel>:is(button,a){display:flex;align-items:center;gap:8px;text-decoration:none;min-height:44px;background:#e8eee9;color:#192b23;border-radius:8px;padding:10px;font:600 15px system-ui}#morePanel>button.primary{background:#c7e79a}#morePanel svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.moreNote{font-size:14px;color:#e0e9e0}
 </style>
 <link rel="stylesheet" href="./map-nav.css">
 <script defer src="./vendor/leaflet/leaflet.js"></script>
 <script type="module" src="./offline.js"></script>
 </head>
 <body class="offline-map">
-<header><h1>Offline topo</h1></header>
+<header><h1>Solo map</h1></header>
 <nav class="map-tools" aria-label="Offline map tools">
   <a href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 21v-2a7 7 0 0 1 14 0v2m0-16a3 3 0 0 1 0 6m3 3a5 5 0 0 1 3 5v2"/></svg><span>Group map</span></a>
   <button id="locate" class="primary" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><span>My location</span></button>
   <button id="stopGps" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg><span>Stop GPS</span></button>
-  <button id="download" class="primary" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Download area</span></button>
   <button id="cancel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg><span>Cancel download</span></button>
-  <button id="resume" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg><span>Resume download</span></button>
-  <button id="saved" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5z"/></svg><span>Open saved area</span></button>
-  <button id="askTool" aria-expanded="false" aria-controls="askSheet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/></svg><span>The good shit</span></button>
   <button id="waypointTool" aria-controls="waypoints" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Waypoints</span></button>
-  <button id="choose" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg><span>Choose area</span></button>
-  <button id="delete" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7"/></svg><span>Delete this area</span></button>
+  <button id="layersTool" aria-label="Switch to satellite map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5zm0 5 10 5 10-5m-20 5 10 5 10-5"/></svg><span>Satellite</span></button>
+  <button id="moreTool" aria-controls="morePanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></button>
 </nav>
 <div id="map" aria-label="Topographic map"></div>
 <section>
 <p id="status" role="status">Opening maps…</p>
+<div id="morePanel" hidden>
+<p class="moreNote">Save a whole area for no signal: move the outlined box, then download.</p>
 <label id="sizeOption" hidden>Area size <select id="areaSize"><option value="small" selected>About 3 miles across</option><option value="large">About 6 miles across (bigger download)</option></select></label>
 <label id="landOption" hidden><input id="landToggle" type="checkbox" checked> <span id="landLabel">Include public-land boundaries</span></label>
-<p id="landNote" hidden></p>
+  <button id="download" class="primary" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Download this area</span></button>
+  <button id="resume" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></svg><span>Resume download</span></button>
+  <button id="saved" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5z"/></svg><span>Open saved area</span></button>
 <label id="areaPick" hidden>Saved areas <select id="areaList"></select></label>
+  <button id="choose" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg><span>Choose area</span></button>
+  <button id="delete" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15m-9 4v7m4-7v7"/></svg><span>Delete this area</span></button>
+  <button id="askTool" aria-expanded="false" aria-controls="askSheet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/></svg><span>Hunt Assistant</span></button>
+  <a id="helpTool" href="./help.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5V14m0 3v.01"/></svg><span>Help</span></a>
+</div>
+<p id="storageNote" hidden><span></span> <button id="redownload" type="button" hidden>Download this area again</button></p>
+<p id="landNote" hidden></p>
 <label id="groupOption" hidden><input id="groupToggle" type="checkbox" checked> Show group's last known spots (saved on this phone)</label>
 <progress id="progress" hidden></progress>
 <p id="gps" role="status"></p>

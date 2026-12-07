@@ -2,12 +2,14 @@ const online=v=>listeners['.info/connected'](v), sample=(t=now)=>gps({coords:{la
 ok(document.title==='HuntLinq','login page title is HuntLinq');
 // A first visit opens on Start: start a group, join with a code, or use the original group password.
 ok(!$('start').hidden&&$('login').hidden&&$('app').hidden,'first visit opens on the Start screen');
-ok($('startGroup').textContent==='Start a group'&&$('joinWithCode').textContent==='Join with a code','Start offers Start a group and Join with a code');
+ok($('startGroup').textContent==='Create a group'&&$('joinWithCode').textContent==='Join a group'&&$('startDemo').textContent==='See a demo','Start offers Create a group, Join a group and See a demo');
+ok($('howGroups').textContent.includes('group password'),'Start says in one line how groups work');
+ok([...$('start').querySelectorAll('a')].some(a=>a.getAttribute('href')==='./help.html'),'Start links to Help');
 ok($('start').textContent.includes('No account needed')&&[...$('start').querySelectorAll('a')].some(a=>a.getAttribute('href')==='./privacy.html'),'Start says no account is needed and links to privacy');
-$('startGroup').click();ok(!$('create').hidden&&$('start').hidden&&$('create').textContent.includes('Use any name you want'),'Start a group opens the create form with the name hint');
+$('startGroup').click();ok(!$('create').hidden&&$('start').hidden&&$('create').textContent.includes('Use any name you want'),'Create a group opens the create form with the name hint');
 $('create').querySelector('.back').click();ok(!$('start').hidden,'Back returns to Start');
-$('joinWithCode').click();ok(!$('code').hidden&&$('codeInput').placeholder==='K7P-4QX','Join with a code asks for the 6-character code');
-$('codeInput').value='abc';$('codeForm').dispatchEvent(new Event('submit',{cancelable:true}));await flush();ok($('codeError').textContent.includes('6 letters'),'a short code is caught before going online');
+$('joinWithCode').click();ok(!$('code').hidden&&$('codeInput').placeholder==='K7P4Q-X9M2T-R3H8W-N6BZD','Join a group asks for the group password');
+$('codeInput').value='abc';$('codeForm').dispatchEvent(new Event('submit',{cancelable:true}));await flush();ok($('codeError').textContent.includes('20 letters and numbers'),'a too-short password is caught before going online');
 $('code').querySelector('.back').click();
 $('useLegacy').click();ok(!$('login').hidden&&$('start').hidden,'the original group password login is still one tap away');
 ok($('groupTool').hidden,'the Group tool stays hidden for the original password group');
@@ -20,7 +22,7 @@ ok($('name').autocomplete==='username'&&$('name').name==='username'&&$('name').t
 ok($('password').type==='password'&&$('password').autocomplete==='current-password'&&$('password').name==='password','password field is a current-password for password managers');
 ok($('name').closest('label')?.contains($('nameHint'))&&$('nameHint').offsetParent!==null,'name keeps its visible label and helper text');
 const join=async pass=>{$('name').value='Tester';$('password').value=pass;$('loginForm').dispatchEvent(new Event('submit',{cancelable:true}));await flush()};
-await join('denied');ok($('app').hidden&&$('error').textContent.includes('Incorrect'),'denied login');
+await join('denied');ok($('app').hidden&&$('error').textContent.includes('Wrong password')&&!$('error').textContent.includes('rules'),'denied login says wrong password');
 await join('test-only');ok(!$('app').hidden&&!running&&records.length===0,'join private');
 ok(!Object.keys(localStorage).some(k=>String(localStorage.getItem(k)).includes('test-only'))&&$('password').value==='','group password is never kept on the phone');
 ok(document.querySelector('#app h1')?.textContent.includes('HuntLinq')&&$('notice').textContent.includes('HuntLinq')&&!$('notice').textContent.includes('HuntLink'),'group map heading and tip say HuntLinq');
@@ -29,17 +31,20 @@ ok(document.documentElement.scrollWidth<=innerWidth,'portrait fits horizontally'
 const rail=document.querySelector('#app nav');
 ok(rail.getBoundingClientRect().right<=map.getContainer().getBoundingClientRect().left+1,'navigation sits left of map');
 ok([...rail.children].filter(tool=>!tool.hidden).every(tool=>tool.offsetHeight>=44 && tool.querySelector('svg') && tool.textContent.trim()),'labeled icon touch targets');
+// One Topo/Satellite button: each tap shows the other basemap, never both.
 $('layersTool').click();
-ok(!$('layerOptions').hidden && $('layerOptions').contains(layers.getContainer()),'layers accessible from navigation');
-const baseChoices=$('layerOptions').querySelectorAll('input');
-ok(baseChoices.length===2 && [...baseChoices].every(choice=>choice.type==='radio'),'Topo/Sat only offers two basemaps');
+ok(map.hasLayer(aerial)&&!map.hasLayer(topo)&&$('layersTool').textContent.trim()==='Topo','from topo, one tap shows satellite and the button offers Topo');
 const parcelButtonInNav=$('publicLandTool');
 ok(!map.hasLayer(publicLand) && parcelButtonInNav.getAttribute('aria-pressed')==='false','parcels start off');
+ok($('morePanel').contains(parcelButtonInNav)&&$('morePanel').contains($('askTool'))&&$('morePanel').contains($('logout')),'public land, Hunt Assistant and Leave group live in More');
+$('moreTool').click();ok(!$('morePanel').hidden&&$('moreTool').getAttribute('aria-expanded')==='true','More opens from navigation');
 parcelButtonInNav.click();
-baseChoices[1].click();
 ok(map.hasLayer(aerial) && map.hasLayer(publicLand) && parcelButtonInNav.getAttribute('aria-pressed')==='true','satellite retains parcel overlay');
-baseChoices[0].click();
-ok(map.hasLayer(topo) && map.hasLayer(publicLand),'topo retains parcel overlay');
+$('layersTool').click();
+ok(map.hasLayer(topo) && !map.hasLayer(aerial) && map.hasLayer(publicLand) && $('layersTool').textContent.trim()==='Satellite','topo retains parcel overlay');
+$('moreTool').click();ok($('morePanel').hidden,'More closes again');
+// Pick a basemap through the one button: [0] topo, [1] satellite.
+const baseChoices=[{click:()=>{if(!map.hasLayer(topo))$('layersTool').click();}},{click:()=>{if(!map.hasLayer(aerial))$('layersTool').click();}}];
 parcelButtonInNav.click();
 ok(map.hasLayer(topo) && !map.hasLayer(publicLand) && $('landNotice').hidden && parcelButtonInNav.getAttribute('aria-pressed')==='false','parcels turn off independently');
 // Public land must not reload itself when the panel under the map changes height (QA finding C1),
@@ -130,7 +135,7 @@ const peer=(lat,lng,extra={})=>({name:'Buddy',lat,lng,accuracy:4,measuredAt:now-
  tool.click();
  ok(!sheet.hidden&&document.activeElement!==input&&!running,'open sheet with keyboard closed and GPS off');
  await flush();
- ok(list.children.length===3&&list.children[1].textContent==='How far to Truck?','saved anchor preferred among three suggestions');
+ ok(list.children.length===4&&list.children[1].textContent==='How far to Truck?'&&list.children[3].textContent==='What can you do?','saved anchor preferred among three suggestions');
  const suggestion=list.querySelector('button');
  ok(suggestion.textContent==='How far to Jake?'&&suggestion.offsetHeight>=44,'recent hunter one-tap suggestion');
  suggestion.click();fixAt(0,0);
@@ -167,11 +172,11 @@ const peer=(lat,lng,extra={})=>({name:'Buddy',lat,lng,accuracy:4,measuredAt:now-
  form.requestSubmit();ok(list.textContent.includes('No other hunters'),'dictated question uses same form');
  mic.click();speech.onerror();speech.onend();
  ok(sheet.textContent.includes('Voice unavailable. Tap a suggestion or type.'),'voice failure preserves form');
- await ask('Predict the weather');ok(list.textContent===unsupported,'unsupported question handled locally');
+ await ask('Predict the weather');ok(list.children[0].textContent===unsupported&&list.lastChild.textContent==='What can you do?','unsupported question handled locally');
  listeners.locations({m:peer(.001,0,{name:'Mark'})});await ask('Mark');
  const end=center(), endZoom=map.getZoom();tool.click();
  ok(sheet.hidden&&!lines().length&&!running&&end.equals(center())&&map.getZoom()===endZoom,'nav close clears private watch and line without recentering');
- tool.click();sheet.querySelector('[aria-label="Close The good shit"]').click();ok(sheet.hidden,'close control');
+ tool.click();sheet.querySelector('[aria-label="Close Hunt Assistant"]').click();ok(sheet.hidden,'close control');
  ok([1609.343,1609.344,1609.345,1760].map(formatDistance).join('|')==='1,759 yd|1 mi|1 mi|1.1 mi', 'original meters select correct mile boundary');
  listeners.locations({});map.setView(start,zoom,{animate:false});baseChoices[0].click();showTools('huntersTool');
 }
@@ -273,7 +278,8 @@ removeError='PERMISSION_DENIED';$('logout').click();await flush();ok(!pendingLea
 await join('test-only');const wakeBase=wakeRequests,releaseBase=wakeReleases;
 $('share').click();sample();await flush();
 ok(sharing&&records.length>0&&localStorage.getItem('huntlinkSharing')?.includes('synthetic'),'sharing intent remembered');
-ok(wakeRequests===wakeBase+1&&$('statusDetail').textContent.includes('Screen kept on'),'screen kept on while sharing');
+ok(wakeRequests===wakeBase+1,'screen kept on while sharing');
+ok(!$('statusDetail'),'no GPS detail line under the status');
 ok($('statusBar').className==='tone-live','status bar shows live');
 const sent=records.length;
 gpsError({code:3,message:'Timeout expired'});await flush();
@@ -313,7 +319,7 @@ ok($('shareFor').value==='0'&&$('shareFor').options[0].textContent.includes('unt
 $('shareFor').value='2';$('shareFor').dispatchEvent(new Event('change'));
 ok(localStorage.getItem('huntlinkShareFor')==='2','auto-stop choice remembered on this phone');
 $('share').click();sample();await flush();
-ok(sharing&&$('statusDetail').textContent.includes('Stops automatically at'),'status shows when sharing will stop');
+ok(sharing&&$('shareUntilNote').textContent.includes('Stops at'),'status shows when sharing will stop');
 ok(!$('sharingOptions').hidden&&$('sharingOptions').contains($('shareFor')),'auto-stop shows with the sharing options while sharing');
 ok(JSON.parse(localStorage.getItem('huntlinkSharing')).until===now+2*3600000,'sharing intent keeps the stop time for a restart');
 tick();ok($('whoSeesText').textContent.includes('You are sharing now'),'who can see you says you are sharing');

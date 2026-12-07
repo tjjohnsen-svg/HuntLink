@@ -1,14 +1,20 @@
 import { createParcelLayer, downloadPublicLand, landLegend } from './public-land.js';
-import { setupQuestions, cachedHunters, cachedPeople } from './good-shit.js';
+import { setupQuestions, cachedHunters, cachedPeople } from './assistant.js';
 import { setupWaypoints } from './waypoints.js';
+import { addWind } from './wind.js';
 // The region outlines are generalized Census TIGERweb State_County polygons.
 const $ = id => document.getElementById(id);
 const topo = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'USGS The National Map';
 const map = L.map('map', {minZoom: 5, maxZoom: 18}).setView([46.4,-117.4], 6);
-const onlineTiles = L.tileLayer(topo, {attribution, maxNativeZoom: 16, maxZoom: 18});
+const onlineTiles = L.tileLayer(topo, {attribution, maxNativeZoom: 16, maxZoom: 18, crossOrigin: true});
+const aerialOnline = L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', {attribution:'USGS The National Map / USDA', maxNativeZoom: 16, maxZoom: 18, crossOrigin: true});
+// Topo or satellite: one tap, remembered on this phone (shared with the group map). Topo on a first visit.
+let base = 'topo';
+try { if (localStorage.getItem('huntlinkBase')==='satellite') base='satellite'; } catch {}
 const footprint = L.rectangle([[0,0],[0,0]], {color:'#9b3900',weight:3,fill:false,interactive:false});
 L.control.scale({metric:false}).addTo(map);
+const wind = addWind(map);
 let db, states, area, plan, localTiles, controller, viewing = false, areas = [], pending = null;
 const MAX_AREAS = 12, STALL = 45000;
 let watch = null, generation = 0, marker, accuracyCircle, lastPosition;
@@ -43,7 +49,14 @@ const questions=setupQuestions({
   },
   waiting:()=>watch===null?'Tap My location for distance and direction.':'Waiting for a fresh fix from your phone.',
   findFix:()=>{if(watch===null){questionGPS=true;startGPS();}},
-  releaseFix:()=>{if(questionGPS){stopGPS();$('gps').textContent='GPS off.';}}
+  releaseFix:()=>{if(questionGPS){stopGPS();$('gps').textContent='GPS off.';}},
+  context:()=>{
+    let inGroup=false; try{inGroup=!!(localStorage.getItem('huntlinkGroup')||localStorage.getItem('huntlinkName'));}catch{}
+    if(!inGroup&&!cachedHunters().length) return 'No active group on this phone, so I can only answer about your saved waypoints. Create or join a group on the group map to ask about hunters.';
+    if(!$('groupToggle').checked) return 'Group spots are hidden. Turn on "Show group\'s last known spots" to ask about hunters.';
+    return '';
+  },
+  wind:()=>window.huntlinqWindText||null
 });
 
 // Resizing the status panel keeps the chosen area and its download message.
@@ -126,11 +139,40 @@ function createPlan(center,state) {
   }
   return {state, bounds:[box.getSouthWest(),box.getNorthEast()], tiles};
 }
+function applyBase() {
+  const sat = base==='satellite';
+  if (viewing) {
+    // Saved areas are topo; satellite shows on top where this phone has it (online or kept from earlier viewing).
+    onlineTiles.remove();
+    if (sat) aerialOnline.addTo(map).bringToFront(); else aerialOnline.remove();
+  } else if (sat) { onlineTiles.remove(); aerialOnline.addTo(map); }
+  else { aerialOnline.remove(); onlineTiles.addTo(map); }
+  $('layersTool').querySelector('span').textContent = sat ? 'Topo' : 'Satellite';
+  $('layersTool').setAttribute('aria-label','Switch to '+(sat?'topo':'satellite')+' map');
+}
+$('layersTool').onclick = () => {
+  base = base==='satellite' ? 'topo' : 'satellite';
+  try { localStorage.setItem('huntlinkBase',base); } catch {}
+  applyBase();
+};
+// The download outline and its size estimate show only while More is open.
+const planning = () => !$('morePanel').hidden;
+$('moreTool').onclick = () => {
+  const open = $('morePanel').hidden;
+  $('morePanel').hidden = !open; $('moreTool').setAttribute('aria-expanded',String(open));
+  if (!viewing) updatePlan();
+};
+$('askTool').addEventListener('click',()=>{ if (!$('morePanel').hidden) $('moreTool').click(); });
 function updatePlan() {
   if (viewing || controller || !states) return;
   const center = map.getCenter(), state = stateAt(center);
   plan = state && map.getZoom() >= 12 ? createPlan(center,state) : null;
   $('download').disabled = !plan;
+  if (!planning()) {
+    footprint.remove();
+    $('status').textContent = 'Maps you look at with signal stay on this phone, so you can use them without signal.';
+    return;
+  }
   if (!plan) {
     footprint.remove();
     $('status').textContent = navigator.onLine ? 'Pan to an area in Idaho, Washington, Montana or Oregon and zoom in to select it.' : 'Connect to the internet to select and download a topo area.';
@@ -158,6 +200,7 @@ function controls() {
   $('landNote').hidden = !viewing;
 }
 function stopGPS() {
+  wind.hide();
   generation++;
   waypoints.setFix(null);
   if (watch!==null) navigator.geolocation.clearWatch(watch);
@@ -191,6 +234,7 @@ function startGPS(highAccuracy=true) {
     const first=!lastPosition;
     lastPosition=position;
     waypoints.setFix(position);
+    wind.update(position.coords.latitude,position.coords.longitude);
     displayPosition(position, first && !controller && !questionGPS);
     questions.render();
   }, error => {
@@ -215,14 +259,35 @@ const SavedTiles = L.GridLayer.extend({
     return image;
   }
 });
+// Saved maps never delete themselves, but HuntLinq asks for a fresh download every 90 days so topo and public land
+// stay current, and warns two weeks ahead. It also asks the browser to keep saved maps when the phone is short on space.
+const DAY=86400000, REFRESH_DAYS=90, WARN_DAYS=14;
+function mapAgeNote(date, now=Date.now()) {
+  const left=Math.ceil((date+REFRESH_DAYS*DAY-now)/DAY);
+  if (left<=0) return 'This saved map is over 90 days old. Download it again with signal so topo and public land are current.';
+  if (left<=WARN_DAYS) return 'This saved map reaches 90 days old in '+left+' day'+(left===1?'':'s')+'. Download it again with signal before your trip.';
+  return '';
+}
+async function keepMaps() {
+  try { return await navigator.storage?.persisted?.() || await navigator.storage?.persist?.() || false; } catch { return null; }
+}
+async function showStorage() {
+  const shown=area, kept=await keepMaps(), age=mapAgeNote(shown.date);
+  if (!viewing || area!==shown) return;
+  const note=$('storageNote');
+  note.querySelector('span').textContent=(age?age+' ':'')+(kept===true
+    ? 'Saved maps are kept on this phone until you delete them.'
+    : kept===false ? 'Tip: add HuntLinq to your home screen so the phone keeps saved maps.' : '');
+  $('redownload').hidden=!age; note.hidden=!note.querySelector('span').textContent;
+}
 function showSaved() {
-  viewing=true; listAreas(); rememberLast(area.id).catch(()=>{}); waypoints.show(); onlineTiles.remove(); footprint.remove(); localTiles?.remove();
+  viewing=true; listAreas(); rememberLast(area.id).catch(()=>{}); waypoints.show(); onlineTiles.remove(); aerialOnline.remove(); footprint.remove(); localTiles?.remove();
   const bounds=L.latLngBounds(area.bounds);
   map.setMinZoom(12); map.setMaxBounds(bounds.pad(0.15));
   map.fitBounds(bounds,{maxZoom:15,animate:false});
   localTiles=new SavedTiles({areaId:area.id,bounds,noWrap:true,minZoom:12,maxNativeZoom:16,maxZoom:18,attribution}).addTo(map);
   localTiles.on('tileerror',()=>{if(viewing)$('status').textContent='A saved tile is missing or unreadable. Download this area again before leaving coverage.';});
-  footprint.setBounds(bounds).addTo(map);
+  footprint.setBounds(bounds).addTo(map); applyBase();
   parcels.remove().clearLayers();
   $('landToggle').checked=true;
   $('landLabel').textContent='Show saved public land';
@@ -239,15 +304,15 @@ function showSaved() {
   $('status').textContent=area.state+' · Saved topo · '+(area.bytes/1048576).toFixed(1)+' MB · '+new Date(area.date).toLocaleDateString()+(areas.length>1?' · '+areas.length+' areas saved':'');
   if (lastPosition) displayPosition(lastPosition,false);
   else if (watch===null) $('gps').textContent='Tap My location for private GPS.';
-  controls();
+  controls(); void showStorage();
 }
 function choose() {
   parcels.remove().clearLayers();
   $('landLabel').textContent='Include public-land boundaries';
   $('landToggle').checked=true;
-  viewing=false; waypoints.hide(); stopGPS(); $('gps').textContent='';
+  viewing=false; waypoints.hide(); stopGPS(); $('gps').textContent=''; $('storageNote').hidden=true;
   localTiles?.remove(); map.setMaxBounds(null); map.setMinZoom(5);
-  onlineTiles.addTo(map); listAreas(); controls(); updatePlan();
+  applyBase(); listAreas(); controls(); updatePlan();
 }
 const samePlan=(a,b)=>a.state===b.state && L.latLngBounds(a.bounds).equals(L.latLngBounds(b.bounds),1e-9);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -358,6 +423,11 @@ $('locate').onclick=()=>{
   if (watch===null) startGPS();
   else if (lastPosition && Date.now()-lastPosition.timestamp<30000) displayPosition(lastPosition,true);
   else if (lastPosition) { stopGPS(); startGPS(); }
+};
+$('redownload').onclick=()=>{
+  const bounds=L.latLngBounds(area.bounds);
+  choose(); map.setView(bounds.getCenter(),map.getZoom(),{animate:false});
+  $('status').textContent='Same area selected. With signal, tap Download to save it again; your waypoints stay.';
 };
 $('stopGps').onclick=()=>{stopGPS();$('gps').textContent='GPS off.';};
 $('landToggle').onchange=()=>{

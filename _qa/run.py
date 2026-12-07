@@ -26,7 +26,7 @@ def parcels(count, lat, lng):
 
 
 def prepare(work):
-    for name in ('offline.html', 'privacy.html', 'map-nav.css', 'offline.js', 'public-land.js', 'waypoints.js', 'good-shit.js', 'sw.js',
+    for name in ('offline.html', 'privacy.html', 'map-nav.css', 'offline.js', 'public-land.js', 'waypoints.js', 'assistant.js', 'wind.js', 'help.html', 'sw.js',
                  'offline-states.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'):
         shutil.copy(ROOT/name, work/name)
     shutil.copytree(ROOT/'vendor', work/'vendor')
@@ -51,7 +51,8 @@ def prepare(work):
     module = re.sub(r"https://basemap[^']+", 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', module)
     layer = (ROOT/'public-land.js').read_text().replace('export ', '')
     scripts = [(QA/'firebase-mock.js').read_text(), layer,
-               (ROOT/'good-shit.js').read_text().split('\n',1)[1].replace('export ', ''), module, (QA/'group-checks.js').read_text()]
+               (ROOT/'assistant.js').read_text().split('\n',1)[1].replace('export ', ''),
+               (ROOT/'wind.js').read_text().replace('export ', ''), module, (QA/'group-checks.js').read_text()]
     (work/'group.html').write_text(header+'<script>(async()=>{try{\n'+'\n'.join(scripts)
                                   +"\n}catch(e){document.title='FAIL '+e.message}})()</script>")
 
@@ -75,6 +76,7 @@ def main():
                 raise SystemExit(title[1] if title else 'Group checks did not finish')
             print(title[1], flush=True)
             subprocess.run(['node', QA/'offline-chrome.mjs'], cwd=work, check=True, timeout=120)
+            subprocess.run(['node', QA/'offline-p0.mjs'], cwd=work, check=True, timeout=180)
         if args.engine in ('webkit', 'both'):
             for script in ('group-webkit.py', 'offline-webkit.py'):
                 subprocess.run([os.sys.executable, QA/script], cwd=work, check=True, timeout=75)

@@ -150,7 +150,7 @@ ok((await txt(E,'startNote')).includes("HuntLinq couldn't finish loading") && aw
 await E.page.screenshot({path:shots+'05-load-failure.png'});
 await A.page.screenshot({path:shots+'06-alice.png'});
 // Leave group still works after a return, and the next launch starts blank
-await A.page.click('#logout'); await A.page.waitForTimeout(3000);
+await A.page.click('#moreTool'); await A.page.click('#logout'); await A.page.waitForTimeout(3000);
 ok((await admin('GET','members/'+aliceUid))===null && !(await admin('GET','locations/'+aliceUid)),'leave group removes membership and location');
 await A.page.reload(); await A.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:15000});
 ok((await val(A,'name'))==='' && !(await A.page.locator('#loginNote').isVisible()),'after leaving, the next launch has a blank name and no welcome-back note');

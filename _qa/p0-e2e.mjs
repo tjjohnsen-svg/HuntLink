@@ -56,7 +56,7 @@ const openGroupPanel=async u=>{if(await u.page.locator('#groupPanel').isHidden()
 const openHunters=async u=>{if(await u.page.locator('#friends').isHidden())await u.page.click('#huntersTool');};
 const closeTools=async u=>{for(const t of ['#groupTool','#huntersTool'])if((await u.page.locator(t).getAttribute('aria-expanded'))==='true')await u.page.click(t);};
 // Hunt Assistant: type a question, return the sheet text, close it again.
-const askHunt=async(u,q)=>{await closeTools(u);if(await u.page.locator('#askSheet').isHidden())await u.page.click('#askTool');await u.page.fill('#askSheet input',q);await u.page.press('#askSheet input','Enter');await u.page.waitForTimeout(500);return u.page.evaluate(()=>document.getElementById('askSheet').innerText);};
+const askHunt=async(u,q)=>{await closeTools(u);if(await u.page.locator('#askSheet').isHidden()){await u.page.click('#moreTool');await u.page.click('#askTool');}await u.page.fill('#askSheet input',q);await u.page.press('#askSheet input','Enter');await u.page.waitForTimeout(500);return u.page.evaluate(()=>document.getElementById('askSheet').innerText);};
 const closeHunt=async u=>{if(await u.page.locator('#askSheet').isVisible())await u.page.click('#askSheet .ask-heading button:last-child');};
 
 
@@ -91,7 +91,7 @@ await A.page.fill('#groupNameInput','Synthetic ridge camp'); await A.page.fill('
 await A.page.click('#createGo'); await A.page.waitForSelector('#created:not([hidden])',{timeout:15000});
 const password=await txt(A,'#createdPass');
 ok(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/.test(password),'a group password is generated: 20 letters and numbers in 4 groups');
-ok((await txt(A,'#created')).includes('Everyone joins with this password'),'the password screen explains everyone joins with it');
+ok((await txt(A,'#created')).includes('Send it to your party')&&(await txt(A,'#created')).includes('Join a group'),'the password screen says to send it and how others join');
 await A.page.click('#copyPass');
 ok((await A.page.evaluate(()=>navigator.clipboard.readText()))===password && (await txt(A,'#copyPassStatus')).includes('copied'),'Copy password puts it on the clipboard');
 await shot(A,'03-group-password');
@@ -146,5 +146,10 @@ await D.page.waitForFunction(()=>document.getElementById('error').textContent.in
 ok((await txt(D,'#error')).startsWith('Wrong password') && !(await txt(D,'#error')).includes('rules'),'original group: wrong password says "Wrong password": '+(await txt(D,'#error')));
 await shot(D,'08-legacy-wrong-password');
 
+// 9. Fewest taps: a group name is optional.
+const E=await user('quick',{latitude:45.01,longitude:-115.01,accuracy:8});
+await E.page.click('#startGroup'); await E.page.fill('#createName','Quinn'); await E.page.click('#createGo');
+await E.page.waitForSelector('#created:not([hidden])',{timeout:15000});
+ok((await txt(E,'#createdName'))==="Quinn's group",'with only your name typed, the group is called "Quinn\'s group"');
 log('FAILURES',fails,'· screenshots in',shotDir);
 await browser.close(); server.close(); process.exit(fails?1:0);

@@ -1,6 +1,6 @@
-// Cached files hash: 01a10bdbc53c8f73. Run python3 _qa/sw_version.py --update after changing a cached file.
+// Cached files hash: a87fee26e7d1872d. Run python3 _qa/sw_version.py --update after changing a cached file.
 const scope = self.registration.scope;
-const shell = 'huntlink-offline-topo-v14:' + scope;
+const shell = 'huntlink-offline-topo-v15:' + scope;
 const viewer = new URL('offline.html', scope).href;
 const files = ['offline.html', 'privacy.html', 'help.html', 'map-nav.css', 'offline.js', 'waypoints.js', 'assistant.js', 'wind.js', 'public-land.js', 'offline-states.json', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/leaflet.js', 'vendor/qrcode/qrcode.js',

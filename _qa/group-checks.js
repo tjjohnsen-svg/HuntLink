@@ -31,17 +31,20 @@ ok(document.documentElement.scrollWidth<=innerWidth,'portrait fits horizontally'
 const rail=document.querySelector('#app nav');
 ok(rail.getBoundingClientRect().right<=map.getContainer().getBoundingClientRect().left+1,'navigation sits left of map');
 ok([...rail.children].filter(tool=>!tool.hidden).every(tool=>tool.offsetHeight>=44 && tool.querySelector('svg') && tool.textContent.trim()),'labeled icon touch targets');
+// One Topo/Satellite button: each tap shows the other basemap, never both.
 $('layersTool').click();
-ok(!$('layerOptions').hidden && $('layerOptions').contains(layers.getContainer()),'layers accessible from navigation');
-const baseChoices=$('layerOptions').querySelectorAll('input');
-ok(baseChoices.length===2 && [...baseChoices].every(choice=>choice.type==='radio'),'Topo/Sat only offers two basemaps');
+ok(map.hasLayer(aerial)&&!map.hasLayer(topo)&&$('layersTool').textContent.trim()==='Topo','from topo, one tap shows satellite and the button offers Topo');
 const parcelButtonInNav=$('publicLandTool');
 ok(!map.hasLayer(publicLand) && parcelButtonInNav.getAttribute('aria-pressed')==='false','parcels start off');
+ok($('morePanel').contains(parcelButtonInNav)&&$('morePanel').contains($('askTool'))&&$('morePanel').contains($('logout')),'public land, Hunt Assistant and Leave group live in More');
+$('moreTool').click();ok(!$('morePanel').hidden&&$('moreTool').getAttribute('aria-expanded')==='true','More opens from navigation');
 parcelButtonInNav.click();
-baseChoices[1].click();
 ok(map.hasLayer(aerial) && map.hasLayer(publicLand) && parcelButtonInNav.getAttribute('aria-pressed')==='true','satellite retains parcel overlay');
-baseChoices[0].click();
-ok(map.hasLayer(topo) && map.hasLayer(publicLand),'topo retains parcel overlay');
+$('layersTool').click();
+ok(map.hasLayer(topo) && !map.hasLayer(aerial) && map.hasLayer(publicLand) && $('layersTool').textContent.trim()==='Satellite','topo retains parcel overlay');
+$('moreTool').click();ok($('morePanel').hidden,'More closes again');
+// Pick a basemap through the one button: [0] topo, [1] satellite.
+const baseChoices=[{click:()=>{if(!map.hasLayer(topo))$('layersTool').click();}},{click:()=>{if(!map.hasLayer(aerial))$('layersTool').click();}}];
 parcelButtonInNav.click();
 ok(map.hasLayer(topo) && !map.hasLayer(publicLand) && $('landNotice').hidden && parcelButtonInNav.getAttribute('aria-pressed')==='false','parcels turn off independently');
 // Public land must not reload itself when the panel under the map changes height (QA finding C1),

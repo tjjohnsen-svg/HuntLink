@@ -121,7 +121,7 @@ ok(/can't answer that one/.test(odd),'unsupported question gets a clear answer')
 await p.screenshot({path:shots+'/12-assistant-wind.png'});
 await p.click('#askSheet .ask-heading button:last-child');
 // P1-4 storage: persistence requested and shown; age warning near 90 days with a re-download offer.
-ok(await js(()=>!storageNote.hidden&&/kept on this phone|may clear saved maps/.test(storageNote.textContent)),'saved map shows storage status');
+ok(await js(()=>!storageNote.hidden&&/kept on this phone|home screen so the phone keeps/.test(storageNote.textContent)),'saved map shows storage status');
 await js(()=>new Promise((res,rej)=>{const o=indexedDB.open('huntlink-topo:'+new URL('.',location.href).pathname,2);o.onsuccess=()=>{const db=o.result,tx=db.transaction('meta','readwrite'),m=tx.objectStore('meta');m.get('last').onsuccess=e=>{const id=e.target.result;m.get(id).onsuccess=g=>{const info=g.target.result;info.date=Date.now()-80*86400000;m.put(info,id);};};tx.oncomplete=()=>{db.close();res();};tx.onerror=rej;};o.onerror=rej;}));
 await p.reload();await p.waitForFunction(()=>!document.getElementById('storageNote').hidden,null,{timeout:15000}).catch(()=>{});
 ok(await js(()=>/reaches 90 days old in 10 days/.test(storageNote.textContent)&&!redownload.hidden),'an 80-day-old map warns 10 days ahead and offers to download again');

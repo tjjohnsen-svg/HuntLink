@@ -65,15 +65,15 @@ ok(await visible(A,'#create') && (await txt(A,'#create')).includes('Use any name
 await A.page.fill('#groupNameInput','Elk camp 2026'); await A.page.fill('#createName','TJ');
 await shot(A,'02-create');
 await A.page.click('#createGo'); await A.page.waitForSelector('#created:not([hidden])'); await A.page.click('#createdGo'); await waitMap(A);
-await A.page.waitForFunction(()=>document.querySelector('#qr svg path')&&document.getElementById('inviteCode').textContent.length===7,null,{timeout:10000});
-ok(await visible(A,'#groupPanel') && await visible(A,'#qr svg'),'after creating, the invite with a QR code opens');
+await A.page.waitForFunction(()=>document.getElementById('groupPass').textContent.length===23&&document.getElementById('inviteCode').textContent.length===7,null,{timeout:10000});
+ok(await visible(A,'#groupPanel') && await visible(A,'#groupPass') && await visible(A,'#shareInvite') && !(await visible(A,'#qr')) && !(await visible(A,'#copyCode')),'after creating, the Group panel shows the password and Share invite link only (QR and code tucked away)');
 ok((await txt(A,'#groupLabel'))==='Elk camp 2026' && (await txt(A,'#app h1')).includes('HuntLinq'),'map header shows HuntLinq and the group name');
 const link=await A.page.locator('#inviteLink').inputValue(); const code=(await txt(A,'#inviteCode')).replace('-','');
 ok(/#join=[A-Za-z0-9_-]{22,43}$/.test(link) && link.startsWith(APP),'invite link is this site with the key after # (never sent to the web server)');
 ok(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/.test(code),'6-character code avoids look-alike letters: '+code);
-ok((await txt(A,'#inviteHint')).includes('The code works until'),'invite says how long the code works');
+ok((await txt(A,'#inviteHint')).includes('Only send it to your party'),'invite says in one line who can join');
 ok((await txt(A,'#memberList')).includes('TJ (you)') && (await txt(A,'#memberList')).includes('Leader'),'roster shows the leader');
-ok(await visible(A,'#newCode'),'leader sees New code');
+ok(!(await visible(A,'#newCode')),'no New code button cluttering the panel');
 await shot(A,'03-invite');
 const g=(await A.page.evaluate(()=>JSON.parse(localStorage.getItem('huntlinkGroup')))).g;
 const key=link.split('#join=')[1];
@@ -135,7 +135,7 @@ ok((await txt(B,'#status')).includes('Sharing') && (await txt(B,'#share')).inclu
 await shot(B,'07-returning-map');
 
 // 6. New code: the old code stops working, the new one works.
-await openGroupPanel(A); await A.page.click('#newCode');
+await openGroupPanel(A); await A.page.evaluate(()=>document.getElementById('newCode').click()); // older 6-character codes still rotate
 await A.page.waitForFunction(old=>{const c=document.getElementById('inviteCode').textContent.replace('-','');return c.length===6&&c!==old;},code,{timeout:10000});
 const code2=(await txt(A,'#inviteCode')).replace('-','');
 await A.page.waitForFunction(()=>document.getElementById('inviteStatus').textContent.includes('old code'),null,{timeout:10000}).catch(()=>{});
@@ -156,7 +156,7 @@ await F.page.waitForFunction(()=>document.getElementById('joinTitle').textConten
 ok((await txt(F,'#joinTitle')).includes('no longer works') && (await txt(F,'#joinError')).includes('new link'),'unknown invite link says to ask for a new one');
 
 // 8. Leaving a group removes your name and spot.
-await C.page.click('#logout');
+await C.page.click('#moreTool'); await C.page.click('#logout');
 await C.page.waitForSelector('#start:not([hidden])',{timeout:10000});
 ok((await txt(C,'#startNote')).includes('You left Elk camp 2026'),'leaving says so on Start');
 await A.page.waitForFunction(()=>!document.getElementById('memberList').textContent.includes('Sam'),null,{timeout:10000}).catch(()=>{});
@@ -244,6 +244,7 @@ await I.page.fill('#joinName','Ivy'); await I.page.click('#joinGo'); await waitM
 ok((await txt(G,'#groupLabel'))==='Elk camp 2026','people already in the group stay after a reset');
 
 // 13. Optional group password each time HuntLinq opens.
+await A.page.evaluate(()=>{document.getElementById('lockOption').hidden=false;}); // no longer offered in the panel; existing locks keep working
 await A.page.check('#lockToggle'); await A.page.fill('#lockPass','synthetic-lock-1'); await A.page.click('#lockSave');
 await A.page.waitForFunction(()=>document.getElementById('leaderStatus').textContent.startsWith('Saved'),null,{timeout:10000});
 ok(await visible(A,'#app'),'leader keeps the map after turning on the group password');
@@ -252,8 +253,8 @@ await I.page.waitForSelector('#unlock:not([hidden])',{timeout:15000});
 ok((await txt(I,'#unlockTitle'))==='Elk camp 2026' && (await I.page.locator('#unlockName').inputValue())==='Ivy','returning member is asked for the group password, name filled in');
 await shot(I,'12-group-password');
 await I.page.fill('#unlockPass','wrong-one'); await I.page.click('#unlockGo');
-await I.page.waitForFunction(()=>document.getElementById('unlockError').textContent.includes('Wrong group password'),null,{timeout:10000}).catch(()=>{});
-ok((await txt(I,'#unlockError')).includes('Wrong group password'),'wrong group password is refused');
+await I.page.waitForFunction(()=>document.getElementById('unlockError').textContent.includes('Wrong lock password'),null,{timeout:10000}).catch(()=>{});
+ok((await txt(I,'#unlockError')).includes('Wrong lock password'),'wrong lock password is refused');
 await I.page.fill('#unlockPass','synthetic-lock-1'); await I.page.click('#unlockGo'); await waitMap(I);
 ok(true,'right group password opens the map');
 ok(!(await I.page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('synthetic-lock-1')))),'group password is never kept on the phone');

@@ -244,7 +244,7 @@ async function showStorage() {
   const note=$('storageNote');
   note.querySelector('span').textContent=(age?age+' ':'')+(kept===true
     ? 'Saved maps are kept on this phone until you delete them.'
-    : kept===false ? 'This browser may clear saved maps if the phone runs low on space. Add HuntLinq to your home screen to help keep them.' : '');
+    : kept===false ? 'Tip: add HuntLinq to your home screen so the phone keeps saved maps.' : '');
   $('redownload').hidden=!age; note.hidden=!note.querySelector('span').textContent;
 }
 function showSaved() {

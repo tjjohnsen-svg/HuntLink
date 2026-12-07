@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 const root=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
 const work=await mkdtemp(path.join(tmpdir(),'huntlink-groups-'));
-for(const file of ['index.html','offline.html','privacy.html','offline.js','public-land.js','map-nav.css','waypoints.js','good-shit.js','offline-states.json','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','vendor']) await cp(path.join(root,file),path.join(work,file),{recursive:true});
+for(const file of ['index.html','offline.html','privacy.html','offline.js','public-land.js','map-nav.css','waypoints.js','assistant.js','wind.js','help.html','offline-states.json','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','vendor']) await cp(path.join(root,file),path.join(work,file),{recursive:true});
 let page=await readFile(work+'/index.html','utf8');
 const swap=(a,b)=>{if(!page.includes(a))throw Error('patch failed: '+a);page=page.replace(a,b);};
 swap("import { getAuth, signInAnonymously, signOut }","import { getAuth, signInAnonymously, signOut, connectAuthEmulator }");
@@ -64,7 +64,7 @@ await A.page.click('#startGroup');
 ok(await visible(A,'#create') && (await txt(A,'#create')).includes('Use any name you want'),'Start a group asks for a group name and your name');
 await A.page.fill('#groupNameInput','Elk camp 2026'); await A.page.fill('#createName','TJ');
 await shot(A,'02-create');
-await A.page.click('#createGo'); await waitMap(A);
+await A.page.click('#createGo'); await A.page.waitForSelector('#created:not([hidden])'); await A.page.click('#createdGo'); await waitMap(A);
 await A.page.waitForFunction(()=>document.querySelector('#qr svg path')&&document.getElementById('inviteCode').textContent.length===7,null,{timeout:10000});
 ok(await visible(A,'#groupPanel') && await visible(A,'#qr svg'),'after creating, the invite with a QR code opens');
 ok((await txt(A,'#groupLabel'))==='Elk camp 2026' && (await txt(A,'#app h1')).includes('HuntLinq'),'map header shows HuntLinq and the group name');
@@ -116,7 +116,7 @@ ok((await txt(C,'#groupLabel'))==='Elk camp 2026','code join opens the group map
 
 // 4. A second group stays separate.
 const D=await user('other',{latitude:45.0005,longitude:-115.0005,accuracy:6});
-await D.page.click('#startGroup'); await D.page.fill('#groupNameInput','Duck blind'); await D.page.fill('#createName','Olivia'); await D.page.click('#createGo'); await waitMap(D);
+await D.page.click('#startGroup'); await D.page.fill('#groupNameInput','Duck blind'); await D.page.fill('#createName','Olivia'); await D.page.click('#createGo'); await D.page.waitForSelector('#created:not([hidden])'); await D.page.click('#createdGo'); await waitMap(D);
 await closeTools(D); await D.page.click('#share');
 await D.page.waitForTimeout(4000);
 await openHunters(A);
@@ -252,8 +252,8 @@ await I.page.waitForSelector('#unlock:not([hidden])',{timeout:15000});
 ok((await txt(I,'#unlockTitle'))==='Elk camp 2026' && (await I.page.locator('#unlockName').inputValue())==='Ivy','returning member is asked for the group password, name filled in');
 await shot(I,'12-group-password');
 await I.page.fill('#unlockPass','wrong-one'); await I.page.click('#unlockGo');
-await I.page.waitForFunction(()=>document.getElementById('unlockError').textContent.includes('Incorrect'),null,{timeout:10000}).catch(()=>{});
-ok((await txt(I,'#unlockError')).includes('Incorrect'),'wrong group password is refused');
+await I.page.waitForFunction(()=>document.getElementById('unlockError').textContent.includes('Wrong group password'),null,{timeout:10000}).catch(()=>{});
+ok((await txt(I,'#unlockError')).includes('Wrong group password'),'wrong group password is refused');
 await I.page.fill('#unlockPass','synthetic-lock-1'); await I.page.click('#unlockGo'); await waitMap(I);
 ok(true,'right group password opens the map');
 ok(!(await I.page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('synthetic-lock-1')))),'group password is never kept on the phone');
@@ -275,7 +275,7 @@ ok((await txt(I,'#startNote')).includes("still in Elk camp 2026"),'switching say
 await I.page.waitForTimeout(2000);
 ok(!Object.values(await db('groups/'+g+'/locations')||{}).some(x=>x.name==='Ivy'),'switching stops sharing in the old group');
 ok((await txt(I,'#myGroupList')).includes('Open Elk camp 2026'),'Start screen lists your groups');
-await I.page.click('#startGroup'); await I.page.fill('#groupNameInput','Ivy scouting'); await I.page.fill('#createName','Ivy'); await I.page.click('#createGo'); await waitMap(I);
+await I.page.click('#startGroup'); await I.page.fill('#groupNameInput','Ivy scouting'); await I.page.fill('#createName','Ivy'); await I.page.click('#createGo'); await I.page.waitForSelector('#created:not([hidden])'); await I.page.click('#createdGo'); await waitMap(I);
 ok((await txt(I,'#groupLabel'))==='Ivy scouting','a member of one group can start a second group');
 await openGroupPanel(I); await I.page.click('#switchGroup');
 await I.page.waitForSelector('#start:not([hidden])',{timeout:10000});

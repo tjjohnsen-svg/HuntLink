@@ -1,5 +1,7 @@
 # HuntLinq
-Free private GPS location sharing for hunting groups.
+Private GPS location sharing for hunting groups.
+
+Free for solo use (offline maps, waypoints, wind, solo GPS). A one-time $5 unlock, paid through Google Play by the person who creates a group that shares live location; members join free. The web app does not charge; the Play unlock is a later Android task (see `groupUnlock` in `index.html`).
 
 ## Where to find things
 
@@ -9,6 +11,9 @@ Free private GPS location sharing for hunting groups.
 | Public-land parcels and map styling | `public-land.js` |
 | Offline area selection, downloads and private GPS | `offline.html`, `offline.js`, `offline-states.json` |
 | Private named waypoints | `waypoints.js` |
+| Hunt Assistant (answers on the phone, no AI service) | `assistant.js` |
+| Current wind arrow (US National Weather Service, no key) | `wind.js` |
+| Help and FAQ | `help.html` |
 | Offline startup and installation | `sw.js`, `manifest.webmanifest`, icons, `vendor/leaflet/` and `vendor/firebase/` (bundled SDK, see its README) |
 | Firebase location and membership permissions | `database.rules.json` |
 | Browser and Firebase emulator tests | [QA instructions](_qa/README.md) |

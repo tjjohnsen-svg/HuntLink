@@ -90,7 +90,7 @@ export function setupWaypoints(map, $, savedBounds) {
     select(id);
   }
   function cancelPick() {
-    picking = false;
+    picking = false; map.huntlinqPicking = false;
     $('pickPoint').textContent = 'Mark on map';
     map.getContainer().style.cursor = '';
   }
@@ -136,10 +136,10 @@ export function setupWaypoints(map, $, savedBounds) {
   };
   $('pickPoint').onclick = () => {
     if (picking) { cancelPick(); $('waypointHint').textContent=''; return; }
-    picking=true;
+    picking=true; map.huntlinqPicking=true; map.closePopup();
     map.getContainer().style.cursor='crosshair';
     $('pickPoint').textContent='Cancel map pick';
-    $('waypointHint').textContent='Tap the truck, camp, or gate location on the saved map.';
+    $('waypointHint').textContent='Tap the truck, camp, or gate location on the saved map. Public-land details are paused until you finish.';
   };
   map.on('click', e => { if (visible && picking) mark(e.latlng,null); });
   $('waypoints').ontoggle = () => { if (!$('waypoints').open && picking) { cancelPick(); $('waypointHint').textContent=''; } };

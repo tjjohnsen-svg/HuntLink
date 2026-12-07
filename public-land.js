@@ -109,7 +109,13 @@ export function createParcelLayer(map, L, basemap = 'topo') {
     attribution: '<a href="https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-web-services">USGS PAD-US</a>',
     style: feature => parcelStyle(feature, layer.basemap),
     onEachFeature(feature, parcel) {
-      parcel.bindPopup(() => parcelPopup(feature.properties), {maxWidth: 280});
+      // Parcel details open on a tap, except while a waypoint is being placed (map.huntlinqPicking):
+      // then the tap passes through to the map so the waypoint lands where the hunter tapped.
+      parcel.on('click', e => {
+        if (map.huntlinqPicking) return;
+        L.DomEvent.stop(e);
+        L.popup({maxWidth: 280}).setLatLng(e.latlng).setContent(parcelPopup(feature.properties)).openOn(map);
+      });
     }
   });
   layer.basemap = basemap;

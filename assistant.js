@@ -1,6 +1,11 @@
 import { readWaypoints } from './waypoints.js';
 
-const unsupported = 'I can help with straight-line distance and direction to people in your group or saved places.';
+// Hunt Assistant: answers on this phone from the group map, saved waypoints and GPS. No AI service, no API key, nothing sent anywhere.
+const unsupported = "I can't answer that one. I give straight-line distance and direction to people in your group and to your saved waypoints, and the current wind if it's loaded.";
+const helpLines = ['I answer from this phone only, with no internet service or AI:',
+  'Distance and direction to group members who are sharing. Try: Where is everyone?',
+  'Distance and direction to your saved waypoints. Try: How far to Truck?',
+  'The current wind at your location. Try: What is the wind?'];
 const voiceFailure = 'Voice unavailable. Tap a suggestion or type.';
 const normalize = value => value.toLowerCase().trim().replace(/[?.!]+$/, '').trim().replace(/\s+/g,' ');
 const directions = {N:'north', NE:'northeast', E:'east', SE:'southeast', S:'south', SW:'southwest', W:'west', NW:'northwest'};
@@ -33,13 +38,13 @@ export function compassDirection(from,to) {
   return Object.keys(directions)[Math.round((degrees+360)/45)%8];
 }
 
-export function setupQuestions({map, people, ownFix, findFix, releaseFix, waiting}) {
+export function setupQuestions({map, people, ownFix, findFix, releaseFix, waiting, context = () => '', wind = () => null}) {
   const nav = document.getElementById('askTool');
   const sheet = document.createElement('aside');
   sheet.id = 'askSheet';
   sheet.hidden = true;
   sheet.setAttribute('aria-labelledby','askTitle');
-  sheet.innerHTML = `<div class="ask-heading"><h2 id="askTitle">The good shit</h2><button type="button" aria-label="Dictate question"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0m-7 7v5m-4 0h8"/></svg></button><button type="button" aria-label="Close The good shit">Close</button></div>
+  sheet.innerHTML = `<div class="ask-heading"><h2 id="askTitle">Hunt Assistant</h2><button type="button" aria-label="Dictate question"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0m-7 7v5m-4 0h8"/></svg></button><button type="button" aria-label="Close Hunt Assistant">Close</button></div>
     <div class="ask-list"></div><p class="ask-feedback" role="status"></p>
     <form class="ask-entry"><input aria-label="Ask about a person or place" placeholder="Ask about a person or place." autocomplete="off" enterkeyhint="send"><button>Send</button></form>`;
   map.getContainer().after(sheet);
@@ -82,16 +87,25 @@ export function setupQuestions({map, people, ownFix, findFix, releaseFix, waitin
     if (view === 'suggest') {
       const anchors = places.slice().sort((a,b)=>Number(/\b(truck|camp|trailhead)\b/i.test(b.name))-Number(/\b(truck|camp|trailhead)\b/i.test(a.name)));
       const suggestions = [...new Set([member[0], anchors[0], ...member, ...anchors].filter(Boolean))].slice(0,3);
+      const note = context();
+      if (note) add(note);
       for (const target of suggestions) add('How far to '+label(target)+'?',()=>select(target),target.key);
-      if (!suggestions.length) add('Ask about a group member or saved place.');
+      if (!suggestions.length) add('No group members or saved waypoints to ask about yet.');
+      add('What can you do?',()=>{view='help';render();},'help');
     } else if (view === 'choices') {
       add('Which one?');
       for (const target of all.filter(x => choices.includes(x.key))) {
         const detail = target.person ? 'Group member · '+target.age : 'Saved place #'+target.id;
         add(label(target)+' · '+detail,()=>select(target),target.key);
       }
+    } else if (view === 'help') {
+      for (const line of helpLines) add(line);
+      const note = context();
+      if (note) add(note);
+    } else if (view === 'wind') {
+      add(wind() || 'Wind is not loaded yet. Tap My location, and the wind shows on the map when there is signal.');
     } else if (view === 'group') {
-      if (!member.length) add('No other hunters have shared in the last 6 hours.');
+      if (!member.length) add(context() || 'No other hunters have shared in the last 6 hours.');
       else {
         if (from) member.sort((a,b)=>meters(a)-meters(b));
         else add(waiting());
@@ -118,7 +132,7 @@ export function setupQuestions({map, people, ownFix, findFix, releaseFix, waitin
           if (frameNote) add(frameNote);
         }
       }
-    } else add(unsupported);
+    } else { add(unsupported); const note = context(); if (note) add(note); add('What can you do?',()=>{view='help';render();},'help'); }
     // Keep buttons under the user's finger when a GPS or age update arrives.
     items.forEach(({text,action,key},index)=>{
       let el = list.children[index];
@@ -137,9 +151,11 @@ export function setupQuestions({map, people, ownFix, findFix, releaseFix, waitin
   async function submit() {
     const request = ++submission;
     const query = normalize(input.value);
-    if (!query) return;
+    if (!query) { feedback.textContent = 'Type a question, like: Where is everyone?'; return; }
     input.blur(); stopVoice(); feedback.textContent = ''; clearLine();
-    if (/^where (?:is|are) (?:everyone|everybody|all hunters|the group)$/.test(query)) {
+    if (/^(?:help|what can you do|what do you do|how does this work|hi|hello)$/.test(query)) view = 'help';
+    else if (/\bwind\b/.test(query)) view = 'wind';
+    else if (/^where (?:is|are) (?:everyone|everybody|all hunters|the group)$/.test(query)) {
       view = 'group';
       if (people().length && !ownFix()) findFix();
     } else {

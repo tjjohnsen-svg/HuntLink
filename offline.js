@@ -30,7 +30,7 @@ function locationHelp(button='My location') {
   const again = ' Then tap '+button+' again.';
   if (apple) return 'Location is off for HuntLinq. On iPhone: Settings > Privacy & Security > Location Services: turn it on, tap Safari Websites, choose While Using the App and turn on Precise Location.'+again+' If iPhone asks, choose Allow While Using App instead of Allow Once.';
   if (/Android/.test(ua)) return 'Location is off for HuntLinq. On Android: turn on Location in Settings, then in Chrome tap the icon left of the address > Permissions > Location > Allow.'+again;
-  return 'Location is off for HuntLinq. iPhone: Settings > Privacy & Security > Location Services > Safari Websites > While Using the App. Android: turn on Location in Settings and allow location for this site in Chrome.'+again;
+  return 'Location is off for HuntLinq. Allow location for this site in your browser settings.'+again;
 }
 
 const parcels = createParcelLayer(map,L);
@@ -161,7 +161,7 @@ function applyBase() {
     if (sat) aerialOnline.addTo(map).bringToFront(); else aerialOnline.remove();
   } else if (sat) { onlineTiles.remove(); aerialOnline.addTo(map); }
   else { aerialOnline.remove(); onlineTiles.addTo(map); }
-  $('layersTool').querySelector('span').textContent = sat ? 'Topo' : 'Satellite';
+  $('layersTool').querySelector('span').textContent = sat ? 'Show topo' : 'Show satellite';
   $('layersTool').setAttribute('aria-label','Switch to '+(sat?'topo':'satellite')+' map');
 }
 $('layersTool').onclick = () => {
@@ -233,12 +233,12 @@ function displayPosition(position, center) {
     if (viewing) map.setView(point,16);
     else map.setView(point,Math.max(12,Math.min(15,map.getBoundsZoom(point.toBounds(5000)))),{animate:false});
   }
-  const precision='±'+Math.round(radius*3.28084)+' ft';
-  const time=new Date(position.timestamp).toLocaleTimeString();
-  $('gps').textContent=covered ? 'Your location · '+precision+' · Fix at '+time+' · Private'
-    : 'Your location is outside the downloaded area. '+point.lat.toFixed(5)+', '+point.lng.toFixed(5)+' · '+precision+' · Fix at '+time;
+  const rough=radius>100?' Your location is rough right now.':'';
+  $('gps').textContent=covered ? 'Your blue dot is on the map. Private: only you see it.'+rough
+    : 'You are outside the downloaded area. '+point.lat.toFixed(5)+', '+point.lng.toFixed(5)+'.'+rough;
 }
 function startGPS(highAccuracy=true) {
+  $('locAsk').hidden=true;
   if (!navigator.geolocation) { $('gps').textContent='Location is unavailable on this device.'; return; }
   gpsWanted=true; gpsAccuracy=highAccuracy;
   const token=++generation;
@@ -505,6 +505,17 @@ $('delete').onclick=async()=>{
 };
 map.on('moveend',updatePlan);
 window.addEventListener('pagehide',()=>{stopGPS();controller?.abort();});
+// First open: ask in plain words whether to show the hunter on the map, instead of leaving them at a region-wide view.
+// Not shown once location is allowed or after Not now. Nothing is asked of the phone until they tap the button.
+function offerLocation() {
+  let declined=false; try { declined=localStorage.getItem('huntlinqLocAsk')==='no'; } catch {}
+  if (declined || watch!==null || !navigator.geolocation) return;
+  $('locAsk').hidden=false;
+}
+$('locAskYes').onclick=()=>{ $('locAsk').hidden=true; $('locate').click(); };
+$('locAskNo').onclick=()=>{ $('locAsk').hidden=true; try { localStorage.setItem('huntlinqLocAsk','no'); } catch {} };
+if (navigator.permissions?.query) navigator.permissions.query({name:'geolocation'}).then(r=>{ if (r.state!=='granted') offerLocation(); }).catch(offerLocation);
+else offerLocation();
 // With no group yet, the buttons to start or join one sit under the map; in a group, the way back to the group map does.
 let inGroup=false, groupName='';
 try { const saved=JSON.parse(localStorage.getItem('huntlinkGroup')); inGroup=!!saved?.g; groupName=String(saved?.name||''); } catch {}

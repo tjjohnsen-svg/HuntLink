@@ -53,6 +53,8 @@ const names=[];p.on('dialog',d=>d.type()==='prompt'?d.accept(names.shift()??''):
 const js=f=>p.evaluate(f);
 await p.goto(base+'offline.html');
 await p.waitForFunction(()=>document.getElementById('status')?.textContent.includes('Maps you look at with signal stay on this phone'));
+ok(await js(()=>document.getElementById('locAsk').hidden),'with location already allowed, the solo map does not ask again');
+ok(await js(()=>layersTool.textContent.trim()==='Show satellite'),'the map button says which map a tap shows');
 ok(await js(()=>!document.querySelector('.leaflet-overlay-pane path[stroke="#9b3900"]')&&document.getElementById('download').offsetParent===null),'the solo map opens plain: no download box or button until More');
 await p.click('#moreTool');
 await p.waitForFunction(()=>/Pan|Outlined|Estimated/.test(document.getElementById('status')?.textContent));
@@ -154,9 +156,9 @@ ok(await js(()=>document.querySelector('.wind-badge').hidden),'outside the US th
 await p.click('#stopGps');
 await p.click('#moreTool');await p.click('#choose');await p.click('#moreTool');
 await p.click('#layersTool');
-ok(await js(()=>layersTool.textContent.trim()==='Topo'&&localStorage.getItem('huntlinkBase')==='satellite'),'one tap switches the solo map to satellite, remembered');
-await p.reload();await p.waitForFunction(()=>document.getElementById('layersTool').textContent.trim()==='Topo',null,{timeout:15000}).catch(()=>{});
-ok(await js(()=>layersTool.textContent.trim()==='Topo'),'after a reload the solo map opens on satellite again (last used)');
+ok(await js(()=>layersTool.textContent.trim()==='Show topo'&&localStorage.getItem('huntlinkBase')==='satellite'),'one tap switches the solo map to satellite, remembered');
+await p.reload();await p.waitForFunction(()=>document.getElementById('layersTool').textContent.trim()==='Show topo',null,{timeout:15000}).catch(()=>{});
+ok(await js(()=>layersTool.textContent.trim()==='Show topo'),'after a reload the solo map opens on satellite again (last used)');
 const satTiles=()=>js(()=>[...document.querySelectorAll('img.leaflet-tile')].filter(i=>i.src.includes('USGSImageryOnly')&&i.complete&&i.naturalWidth>0).length);
 const cached=()=>js(async()=>{const name=(await caches.keys()).find(k=>k.startsWith('huntlinq-map-tiles:'));if(!name)return [];return (await (await caches.open(name)).keys()).map(r=>r.url);});
 for(const [lat,lng,z] of [[43.60,-116.20,13],[43.62,-116.18,14],[43.58,-116.25,13],[43.615,-116.202,15]]){await p.evaluate(([a,b,c])=>testMap.setView([a,b],c,{animate:false}),[lat,lng,z]);await p.waitForTimeout(2500);}
@@ -172,5 +174,25 @@ await p.reload();await p.waitForTimeout(4000);
 ok(await satTiles()>0,'with no signal, the satellite area viewed earlier still shows');
 await p.screenshot({path:shots+'/17-solo-satellite-no-signal.png'});
 await ctx.setOffline(false);
+// First open with location not yet allowed: one friendly ask instead of a far-out view.
+{
+ const c2=await browser.newContext({...devices['Pixel 7'],geolocation:{latitude:43.615,longitude:-116.202,accuracy:8}});
+ await c2.route(/services\.arcgis\.com|api\.weather\.gov/,r=>r.abort());
+ const q=await c2.newPage();q.on('pageerror',e=>{console.log('PAGEERROR',e.message);fails++;});
+ await q.goto(base+'offline.html');
+ await q.waitForFunction(()=>!document.getElementById('locAsk').hidden,null,{timeout:15000}).catch(()=>{});
+ ok(await q.evaluate(()=>{const a=document.getElementById('locAsk');return !a.hidden&&a.textContent.includes('Show where you are on the map?')&&document.getElementById('locAskYes').offsetHeight>=44;}),'first open asks Show where you are on the map? with a big button');
+ await q.click('#locAskNo');
+ ok(await q.evaluate(()=>document.getElementById('locAsk').hidden),'Not now closes the ask');
+ await q.reload();await q.waitForTimeout(1500);
+ ok(await q.evaluate(()=>document.getElementById('locAsk').hidden),'after Not now it does not ask again on reopen');
+ await q.evaluate(()=>localStorage.removeItem('huntlinqLocAsk'));await q.reload();
+ await q.waitForFunction(()=>!document.getElementById('locAsk').hidden,null,{timeout:15000}).catch(()=>{});
+ await c2.grantPermissions(['geolocation']);
+ await q.click('#locAskYes');
+ await q.waitForFunction(()=>document.getElementById('gps').textContent.includes('blue dot'),null,{timeout:15000}).catch(()=>{});
+ ok(await q.evaluate(()=>document.getElementById('locAsk').hidden&&document.getElementById('gps').textContent.includes('Your blue dot is on the map')&&testMap.getZoom()>=12&&testMap.getBounds().contains([43.615,-116.202])),'Show my location zooms to the hunter and says so plainly');
+ await c2.close();
+}
 console.log('FAILURES '+fails);
 await browser.close();server.close();process.exit(fails?1:0);

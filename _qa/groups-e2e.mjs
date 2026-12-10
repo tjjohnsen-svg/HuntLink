@@ -65,8 +65,10 @@ ok(await visible(A,'#create') && (await txt(A,'#create')).includes('Use any name
 await A.page.fill('#createName','TJ');
 await shot(A,'02-create');
 await A.page.click('#createGo'); await A.page.waitForSelector('#created:not([hidden])'); await A.page.click('#createdGo'); await waitMap(A);
+ok(!(await visible(A,'#groupPanel')),'Open the map goes to the map itself, not a panel');
+await openGroupPanel(A);
 await A.page.waitForFunction(()=>document.getElementById('groupPass').textContent.length===23&&document.getElementById('inviteCode').textContent.length===7,null,{timeout:10000});
-ok(await visible(A,'#groupPanel') && await visible(A,'#groupPass') && await visible(A,'#shareInvite') && !(await visible(A,'#qr')) && !(await visible(A,'#copyCode')),'after creating, the Group panel shows the password and Share invite link only (QR and code tucked away)');
+ok(await visible(A,'#groupPanel') && !(await visible(A,'#groupPass')) && await visible(A,'#passBox summary') && await visible(A,'#shareInvite') && !(await visible(A,'#qr')) && !(await visible(A,'#copyCode')),'the Group panel leads with Text the invite; the password is folded under Other ways to invite');
 ok((await txt(A,'#groupLabel'))==="TJ's group" && (await txt(A,'#app h1')).includes('HuntLinq'),'map header shows HuntLinq and the group name');
 const link=await A.page.locator('#inviteLink').inputValue(); const code=(await txt(A,'#inviteCode')).replace('-','');
 ok(/#join=[A-Za-z0-9_-]{22,43}$/.test(link) && link.startsWith(APP),'invite link is this site with the key after # (never sent to the web server)');
@@ -127,11 +129,14 @@ const dGroup=(await D.page.evaluate(()=>JSON.parse(localStorage.getItem('huntlin
 const peek=await B.page.evaluate(async gid=>{const {getDatabase,ref,get}=await import('./vendor/firebase/firebase-database.js');try{await get(ref(getDatabase(),'groups/'+gid+'/locations'));return 'read';}catch(e){return String(e.message||e);}},dGroup);
 ok(/permission/i.test(peek),'a group 1 phone asking the database for group 2 locations is refused: '+peek);
 
-// 5. Remembered phone: reopening goes straight to the map, and sharing resumes.
+// 5. Remembered phone: reopening goes straight to the map and asks before sharing again.
 await B.page.reload(); await B.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000}); await waitMap(B);
 ok(!(await visible(B,'#login')) && !(await visible(B,'#start')),'returning phone opens the group map with no password');
+await B.page.waitForSelector('#resumeCard:not([hidden])',{timeout:15000});
+ok((await txt(B,'#share')).includes('Start sharing') && (await txt(B,'#resumeText')).includes("You're still sharing your location with"),'reopening asks Keep sharing or Stop, and sends nothing until then');
+await B.page.click('#resumeKeep');
 await B.page.waitForFunction(()=>document.getElementById('status').textContent.includes('Sharing'),null,{timeout:15000}).catch(()=>{});
-ok((await txt(B,'#status')).includes('Sharing') && (await txt(B,'#share')).includes('Stop sharing'),'sharing that was on resumes after reopening: '+(await txt(B,'#status')));
+ok((await txt(B,'#status')).includes('Sharing') && (await txt(B,'#share')).includes('Stop sharing'),'Keep sharing resumes after reopening: '+(await txt(B,'#status')));
 await shot(B,'07-returning-map');
 
 // 6. New code: the old code stops working, the new one works.

@@ -49,7 +49,7 @@ async function close(){await call('Target.closeTarget',{targetId:tab},null);sid=
 try {
  await page(base+'offline.html');await until("document.querySelector('#status')?.textContent.includes('Maps you look at')");
  await js("moreTool.click();true");await until("document.querySelector('#status')?.textContent.includes('Pan')");
- assert(await js("document.title==='Solo map · HuntLinq' && !document.body.innerText.includes('HuntLink')"));
+ assert(await js("document.title==='HuntLinq' && !document.body.innerText.includes('HuntLink')"));
  const manifest=await js("fetch('manifest.webmanifest').then(r=>r.json())");
  assert(manifest.name==='HuntLinq' && manifest.short_name==='HuntLinq');
  assert(manifest.icons.some(i=>i.purpose==='maskable'&&i.sizes==='512x512'),'manifest has a maskable icon');
@@ -181,7 +181,7 @@ try {
  await js("window.confirm=()=>true;deletePoint.click();true");
  await until("!Array.from(pointList.options).some(o=>o.text==='Truck')");
  console.log('PASS map and GPS creation, area replacement, offline restart, center, distance/bearing, rename and delete');
- await call('Emulation.setGeolocationOverride',{latitude:46,longitude:-122,accuracy:9});await until("document.getElementById('gps').textContent.includes('outside')");
+ await call('Emulation.setGeolocationOverride',{latitude:46,longitude:-122,accuracy:9});await js("if(!document.getElementById('stopGps').offsetParent)locate.click();true");await until("document.getElementById('gps').textContent.includes('outside')");
  await js("document.getElementById('stopGps').click()");assert.equal(await js("document.getElementById('gps').textContent"),'GPS off.');
  console.log('PASS closed page, offline PWA root reopened, cached topo rendered, simulated GPS inside/outside and stop');
  outage=false;await close();

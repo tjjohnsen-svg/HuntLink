@@ -39,7 +39,7 @@ async function user(label, geo, {perms=['geolocation'],init,block}={}){
   if(block)await ctx.route(block,r=>r.abort());
   if(init)await ctx.addInitScript(init);
   const page=await ctx.newPage(); page.on('pageerror',e=>log(label,'PAGEERROR:',e.message));
-  await page.goto(APP); return {ctx,page,label};
+  await page.goto(APP+'#start'); return {ctx,page,label};
 }
 async function useLegacy(u){await u.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000});if(await u.page.locator('#useLegacy').isVisible())await u.page.click('#useLegacy');}
 async function join(u,name){await useLegacy(u);await u.page.waitForFunction(()=>!document.getElementById('enter').disabled,null,{timeout:20000});await u.page.fill('#name',name);await u.page.fill('#password',PW);await u.page.click('#enter');await u.page.waitForSelector('#app:not([hidden])',{timeout:10000});}
@@ -152,6 +152,6 @@ await A.page.screenshot({path:shots+'06-alice.png'});
 // Leave group still works after a return, and the next launch starts blank
 await A.page.click('#moreTool'); await A.page.click('#logout'); await A.page.waitForTimeout(3000);
 ok((await admin('GET','members/'+aliceUid))===null && !(await admin('GET','locations/'+aliceUid)),'leave group removes membership and location');
-await A.page.reload(); await A.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:15000});
-ok((await val(A,'name'))==='' && !(await A.page.locator('#loginNote').isVisible()),'after leaving, the next launch has a blank name and no welcome-back note');
+await A.page.reload(); await A.page.waitForURL(/offline\.html/,{timeout:15000});
+ok(!(await A.page.evaluate(()=>localStorage.getItem('huntlinkName'))),'after leaving, the next launch opens the map with no name saved')
 await browser.close(); server.close(); log('FAILURES',fails,'· screenshots in',work); process.exit(fails?1:0);

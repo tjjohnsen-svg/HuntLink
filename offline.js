@@ -6,7 +6,10 @@ import { addWind } from './wind.js';
 const $ = id => document.getElementById(id);
 const topo = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'USGS The National Map';
-const map = L.map('map', {minZoom: 5, maxZoom: 18}).setView([46.4,-117.4], 6);
+// Open where you were last looking (this phone only); the first time, the northwest.
+let start = [[46.4,-117.4], 6];
+try { const v = JSON.parse(localStorage.getItem('huntlinkView')); if (Array.isArray(v) && v.slice(0,3).every(Number.isFinite) && v[2]>=5 && v[2]<=18) start = [[v[0],v[1]], v[2]]; } catch {}
+const map = L.map('map', {minZoom: 5, maxZoom: 18}).setView(...start);
 const onlineTiles = L.tileLayer(topo, {attribution, maxNativeZoom: 16, maxZoom: 18, crossOrigin: true});
 const aerialOnline = L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', {attribution:'USGS The National Map / USDA', maxNativeZoom: 16, maxZoom: 18, crossOrigin: true});
 // Topo or satellite: one tap, remembered on this phone (shared with the group map). Topo on a first visit.
@@ -18,6 +21,17 @@ const wind = addWind(map);
 let db, states, area, plan, localTiles, controller, viewing = false, areas = [], pending = null;
 const MAX_AREAS = 12, STALL = 45000;
 let watch = null, generation = 0, marker, accuracyCircle, lastPosition;
+// gpsWanted: this phone's owner asked for their location and hasn't turned it off, so it comes back when the page does.
+let gpsWanted = false, gpsAccuracy = true, gpsSlowTimer = null, lastSoloResume = 0;
+// One plain-English fix for "location is off", worded for the phone in hand.
+function locationHelp(button='My location') {
+  const ua = navigator.userAgent;
+  const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const again = ' Then tap '+button+' again.';
+  if (apple) return 'Location is off for HuntLinq. On iPhone: Settings > Privacy & Security > Location Services: turn it on, tap Safari Websites, choose While Using the App and turn on Precise Location.'+again+' If iPhone asks, choose Allow While Using App instead of Allow Once.';
+  if (/Android/.test(ua)) return 'Location is off for HuntLinq. On Android: turn on Location in Settings, then in Chrome tap the icon left of the address > Permissions > Location > Allow.'+again;
+  return 'Location is off for HuntLinq. iPhone: Settings > Privacy & Security > Location Services > Safari Websites > While Using the App. Android: turn on Location in Settings and allow location for this site in Chrome.'+again;
+}
 
 const parcels = createParcelLayer(map,L);
 // Last known group spots, cached on this phone by the group map (cleared when you leave the group).
@@ -35,7 +49,7 @@ function showGroup() {
     L.circleMarker([h.lat,h.lng],{radius:8,color:'#fff',weight:2,dashArray:'3 3',fillColor:'#a1887f',fillOpacity:.8}).addTo(groupLayer).bindTooltip(tip,{permanent:true,direction:'top'});
   }
 }
-const waypoints = setupWaypoints(map, $, () => area && L.latLngBounds(area.bounds));
+const waypoints = setupWaypoints(map, $, () => viewing && area ? L.latLngBounds(area.bounds) : null);
 
 let questionGPS=false;
 const questions=setupQuestions({
@@ -49,10 +63,10 @@ const questions=setupQuestions({
   },
   waiting:()=>watch===null?'Tap My location for distance and direction.':'Waiting for a fresh fix from your phone.',
   findFix:()=>{if(watch===null){questionGPS=true;startGPS();}},
-  releaseFix:()=>{if(questionGPS){stopGPS();$('gps').textContent='GPS off.';}},
+  releaseFix:()=>{if(questionGPS){gpsWanted=false;stopGPS();$('gps').textContent='GPS off.';}},
   context:()=>{
     let inGroup=false; try{inGroup=!!(localStorage.getItem('huntlinkGroup')||localStorage.getItem('huntlinkName'));}catch{}
-    if(!inGroup&&!cachedHunters().length) return 'No active group on this phone, so I can only answer about your saved waypoints. Create or join a group on the group map to ask about hunters.';
+    if(!inGroup&&!cachedHunters().length) return 'No active group on this phone, so I can only answer about your saved waypoints. Start or join a group (buttons under the map) to ask about hunters.';
     if(!$('groupToggle').checked) return 'Group spots are hidden. Turn on "Show group\'s last known spots" to ask about hunters.';
     return '';
   },
@@ -190,7 +204,6 @@ function controls() {
   $('saved').hidden = viewing || !areas.length || !!controller;
   $('resume').hidden = viewing || !pending || !!controller;
   $('choose').hidden = !viewing;
-  $('waypointTool').hidden = !viewing;
   $('delete').hidden = !viewing;
   $('locate').hidden = !!controller;
   $('stopGps').hidden = watch===null;
@@ -206,6 +219,7 @@ function stopGPS() {
   if (watch!==null) navigator.geolocation.clearWatch(watch);
   watch=null; marker?.remove(); accuracyCircle?.remove(); marker=null; accuracyCircle=null;
   lastPosition=null; questionGPS=false; questions.render(); $('stopGps').hidden=true;
+  clearTimeout(gpsSlowTimer);
 }
 function displayPosition(position, center) {
   const point=L.latLng(position.coords.latitude,position.coords.longitude);
@@ -226,11 +240,19 @@ function displayPosition(position, center) {
 }
 function startGPS(highAccuracy=true) {
   if (!navigator.geolocation) { $('gps').textContent='Location is unavailable on this device.'; return; }
+  gpsWanted=true; gpsAccuracy=highAccuracy;
   const token=++generation;
   $('stopGps').hidden=false;
   $('gps').textContent='Finding your location…';
+  let retried=false;
+  // Under timber a precise GPS fix can take a while. Say so, but keep looking.
+  clearTimeout(gpsSlowTimer);
+  gpsSlowTimer=setTimeout(()=>{
+    if (token===generation && !lastPosition) $('gps').textContent='Still finding your location… '+locationHelp('My location').replace('Location is off for HuntLinq. ','If nothing shows up: ');
+  },30000);
   watch=navigator.geolocation.watchPosition(position => {
     if (token!==generation) return;
+    clearTimeout(gpsSlowTimer);
     const first=!lastPosition;
     lastPosition=position;
     waypoints.setFix(position);
@@ -239,12 +261,41 @@ function startGPS(highAccuracy=true) {
     questions.render();
   }, error => {
     if (token!==generation) return;
-    const privateQuery=questionGPS;
-    stopGPS();
-    if (highAccuracy && (error.code===2 || error.code===3)) {questionGPS=privateQuery;startGPS(false);}
-    else $('gps').textContent=error.code===1?'Allow location access, then tap My location.':'No location fix. Tap My location to retry.';
-  },{enableHighAccuracy:highAccuracy,maximumAge:5000,timeout:20000});
+    if (error.code===1) {
+      gpsWanted=false;
+      stopGPS();
+      $('gps').textContent=locationHelp('My location');
+      return;
+    }
+    // Timeouts and "position unavailable" happen under timber or in canyons. Keep the dot if there is one, and keep the watch.
+    if (lastPosition) { if (!$('gps').textContent.includes('Weak GPS')) $('gps').textContent+=' · Weak GPS, still looking.'; return; }
+    if (highAccuracy && !retried) {
+      retried=true;
+      const privateQuery=questionGPS;
+      stopGPS();
+      questionGPS=privateQuery;
+      startGPS(false);
+      return;
+    }
+    $('gps').textContent='No location fix yet. Move to where you can see more sky, then tap My location.';
+  },{enableHighAccuracy:highAccuracy,maximumAge:5000,timeout:30000});
 }
+// iPhone and Android can stop a page's GPS while it is in the background or frozen, sometimes without an error.
+// When the page is showing again, start a fresh watch if the owner still wants their location.
+function resumeSoloGPS() {
+  if (document.hidden || !gpsWanted || controller) return;
+  // visibilitychange and pageshow often both fire on return; restart only once.
+  if (Date.now()-lastSoloResume<2000) return;
+  lastSoloResume=Date.now();
+  // Coming back to the same page (not a frozen one being restored) with a fresh fix: leave the running watch alone.
+  if (watch!==null && lastPosition && Date.now()-lastPosition.timestamp<15000) return;
+  if (watch!==null) { navigator.geolocation.clearWatch(watch); watch=null; }
+  const privateQuery=questionGPS;
+  startGPS(gpsAccuracy);
+  questionGPS=privateQuery;
+}
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden) resumeSoloGPS(); });
+window.addEventListener('pageshow',resumeSoloGPS);
 const SavedTiles = L.GridLayer.extend({
   createTile(coords,done) {
     const image=document.createElement('img');
@@ -310,7 +361,7 @@ function choose() {
   parcels.remove().clearLayers();
   $('landLabel').textContent='Include public-land boundaries';
   $('landToggle').checked=true;
-  viewing=false; waypoints.hide(); stopGPS(); $('gps').textContent=''; $('storageNote').hidden=true;
+  viewing=false; waypoints.show(); gpsWanted=false; stopGPS(); $('gps').textContent=''; $('storageNote').hidden=true;
   localTiles?.remove(); map.setMaxBounds(null); map.setMinZoom(5);
   applyBase(); listAreas(); controls(); updatePlan();
 }
@@ -420,16 +471,17 @@ async function download(resume=false) {
 
 $('locate').onclick=()=>{
   questionGPS=false;
-  if (watch===null) startGPS();
-  else if (lastPosition && Date.now()-lastPosition.timestamp<30000) displayPosition(lastPosition,true);
-  else if (lastPosition) { stopGPS(); startGPS(); }
+  if (watch!==null && lastPosition && Date.now()-lastPosition.timestamp<30000) { displayPosition(lastPosition,true); return; }
+  // Not running, or running without a recent fix (for example after iPhone's one-time "Allow Once" ran out): start a fresh watch.
+  if (watch!==null) { navigator.geolocation.clearWatch(watch); watch=null; }
+  startGPS();
 };
 $('redownload').onclick=()=>{
   const bounds=L.latLngBounds(area.bounds);
   choose(); map.setView(bounds.getCenter(),map.getZoom(),{animate:false});
   $('status').textContent='Same area selected. With signal, tap Download to save it again; your waypoints stay.';
 };
-$('stopGps').onclick=()=>{stopGPS();$('gps').textContent='GPS off.';};
+$('stopGps').onclick=()=>{gpsWanted=false;stopGPS();$('gps').textContent='GPS off.';};
 $('landToggle').onchange=()=>{
   if (viewing && area.publicLand?.length) {
     if ($('landToggle').checked) parcels.addTo(map); else parcels.remove();
@@ -453,6 +505,12 @@ $('delete').onclick=async()=>{
 };
 map.on('moveend',updatePlan);
 window.addEventListener('pagehide',()=>{stopGPS();controller?.abort();});
+// With no group yet, the buttons to start or join one sit under the map; in a group, the way back to the group map does.
+let inGroup=false, groupName='';
+try { const saved=JSON.parse(localStorage.getItem('huntlinkGroup')); inGroup=!!(saved?.g||localStorage.getItem('huntlinkName')); groupName=String(saved?.name||''); } catch {}
+$('groupMapLink').hidden=!inGroup; $('groupBar').hidden=inGroup;
+if (groupName) { $('groupLabel').textContent=groupName; $('groupLabel').hidden=false; }
+try { const note=sessionStorage.getItem('huntlinkNote'); if (note) { sessionStorage.removeItem('huntlinkNote'); $('soloNote').textContent=note; $('soloNote').hidden=false; } } catch {}
 try {
   const viewer=new URL('./offline.html',location.href).href;
   const registration=await navigator.serviceWorker.getRegistration(viewer) || await navigator.serviceWorker.register('./sw.js');
@@ -482,6 +540,9 @@ try {
   window.addEventListener('pageshow',showGroup);
   setInterval(showGroup,60000);
   if (area) showSaved(); else choose();
+  map.on('moveend',()=>{ if (!viewing) try { const c=map.getCenter(); localStorage.setItem('huntlinkView',JSON.stringify([+c.lat.toFixed(5),+c.lng.toFixed(5),map.getZoom()])); } catch {} });
+  // If this phone already allowed location, show the GPS dot right away (nothing is asked and nothing leaves the phone).
+  navigator.permissions?.query({name:'geolocation'}).then(r=>{ if (r.state==='granted' && watch===null && !controller) startGPS(); }).catch(()=>{});
 } catch {
   $('status').textContent='Offline storage is unavailable. Open HuntLinq online in a browser with device storage enabled and try again.';
 }

@@ -42,7 +42,7 @@ async function user(label, geo, {perms=['geolocation','clipboard-read','clipboar
   if(init)await ctx.addInitScript(init);
   const page=await ctx.newPage(); page.on('pageerror',e=>{log(label,'PAGEERROR:',e.message);fails++;});
   page.on('dialog',d=>d.accept());
-  await page.goto(url||APP); await page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000}); return {ctx,page,label};
+  await page.goto(url||APP+'#start'); await page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000}); return {ctx,page,label};
 }
 const shotDir=process.env.HUNTLINQ_SHOTS||work;
 await mkdir(shotDir,{recursive:true});
@@ -82,27 +82,27 @@ ok(!(await A.page.evaluate(()=>localStorage.getItem('huntlinkLastKnown'))),'the 
 const demoAns=await askHunt(A,'Where is everyone?');
 ok(/Sam \(demo\)/.test(demoAns)&&/(yd|mi)/.test(demoAns),'Hunt Assistant in the demo answers with the made-up hunters');
 await closeHunt(A);
-await A.page.click('#exitDemo'); await A.page.waitForSelector('#start:not([hidden])');
-ok(true,'Exit demo returns to Start');
+await A.page.click('#exitDemo'); await A.page.waitForURL(/offline\.html/,{timeout:10000});
+ok(true,'Exit demo returns to the map');
 
 // 3. Create a group: the password is shown once with a copy button.
-await A.page.click('#startGroup');
-await A.page.fill('#groupNameInput','Synthetic ridge camp'); await A.page.fill('#createName','Leader');
+await A.page.click('#startGroupLink'); await A.page.waitForSelector('#create:not([hidden])');
+await A.page.fill('#createName','Leader');
 await A.page.click('#createGo'); await A.page.waitForSelector('#created:not([hidden])',{timeout:15000});
 const password=await txt(A,'#createdPass');
 ok(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/.test(password),'a group password is generated: 20 letters and numbers in 4 groups');
-ok((await txt(A,'#created')).includes('Send it to your party')&&(await txt(A,'#created')).includes('Join a group'),'the password screen says to send it and how others join');
+ok((await txt(A,'#created')).includes('Text the invite to your party')&&(await txt(A,'#created')).includes('Or read them the group password'),'the invite screen says to text it, with the password as the read-aloud fallback');
 await A.page.click('#copyPass');
 ok((await A.page.evaluate(()=>navigator.clipboard.readText()))===password && (await txt(A,'#copyPassStatus')).includes('copied'),'Copy password puts it on the clipboard');
 await shot(A,'03-group-password');
 await A.page.click('#createdGo'); await waitMap(A);
 ok((await txt(A,'#groupPass'))===password,'the Group panel shows the password again for inviting later');
 const alone=await askHunt(A,'Where is everyone?');
-ok(/Only you are in Synthetic ridge camp/.test(alone),'Hunt Assistant with nobody else in the group says so instead of staying silent');
+ok(/Only you are in Leader.s group/.test(alone),'Hunt Assistant with nobody else in the group says so instead of staying silent');
 await shot(A,'15-assistant-alone-in-group');
 await closeHunt(A);
 const inv=await db('invites/'+password);
-ok(inv?.name==='Synthetic ridge camp','the password opens this group (stored as its invite key, no new database paths)');
+ok(inv?.name==="Leader's group",'the password opens this group (stored as its invite key, no new database paths)');
 
 // 4. Second phone (iPhone size): wrong password, then the right one.
 const B=await user('member',{latitude:45.003,longitude:-115.002,accuracy:6},{device:iphone});
@@ -113,9 +113,9 @@ ok(!(await txt(B,'#codeError')).includes('database rules'),'a wrong group passwo
 await shot(B,'04-wrong-password');
 await B.page.fill('#codeInput',password.toLowerCase().replace(/-/g,' ')); await B.page.click('#codeGo');
 await B.page.waitForFunction(()=>document.getElementById('joinTitle').textContent.includes('invited'),null,{timeout:10000});
-ok((await txt(B,'#joinTitle')).includes('Synthetic ridge camp'),'typing the password (any case, spaces) opens the join preview');
+ok((await txt(B,'#joinTitle')).includes("Leader's group"),'typing the password (any case, spaces) opens the join preview');
 await B.page.fill('#joinName','Member'); await B.page.click('#joinGo'); await waitMap(B);
-ok((await txt(B,'#groupLabel'))==='Synthetic ridge camp','second phone joins the group with the password');
+ok((await txt(B,'#groupLabel'))==="Leader's group",'second phone joins the group with the password');
 
 // 5. Both share and see each other.
 await closeTools(A); await A.page.click('#share'); await closeTools(B); await B.page.click('#share');

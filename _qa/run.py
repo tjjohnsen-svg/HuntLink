@@ -48,6 +48,9 @@ def prepare(work):
     policy = "default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'self' 'unsafe-inline' file:; img-src data:; connect-src 'none'"
     header = header.replace('<head>', f'<head><meta http-equiv="Content-Security-Policy" content="{policy}">')
     module = 'const auth='+module.split('const auth=', 1)[1].split('</script>', 1)[0]
+    # The page normally moves to the solo map (offline.html) when there is no group; the checks stay on the page, open it on #start, and record where it would have gone.
+    header = header.replace('<script>\n// Pick the first screen', "<script>history.replaceState(null,'','#start');</script><script>\n// Pick the first screen", 1)
+    module = module.replace("location.replace('./offline.html')", "(window.soloTo=(window.soloTo||[]).concat(sessionStorage.getItem('huntlinkNote')||''))")
     module = re.sub(r"https://basemap[^']+", 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', module)
     layer = (ROOT/'public-land.js').read_text().replace('export ', '')
     scripts = [(QA/'firebase-mock.js').read_text(), layer,

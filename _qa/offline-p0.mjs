@@ -53,9 +53,9 @@ const names=[];p.on('dialog',d=>d.type()==='prompt'?d.accept(names.shift()??''):
 const js=f=>p.evaluate(f);
 await p.goto(base+'offline.html');
 await p.waitForFunction(()=>document.getElementById('status')?.textContent.includes('Maps you look at with signal stay on this phone'));
-ok(await js(()=>!document.querySelector('.leaflet-overlay-pane path')&&document.getElementById('download').offsetParent===null),'the solo map opens plain: no download box or button until More');
+ok(await js(()=>!document.querySelector('.leaflet-overlay-pane path[stroke="#9b3900"]')&&document.getElementById('download').offsetParent===null),'the solo map opens plain: no download box or button until More');
 await p.click('#moreTool');
-await p.waitForFunction(()=>document.getElementById('status')?.textContent.includes('Pan'));
+await p.waitForFunction(()=>/Pan|Outlined|Estimated/.test(document.getElementById('status')?.textContent));
 await p.click('#locate');await p.waitForFunction(()=>document.getElementById('gps').textContent.includes('Private')&&!document.getElementById('download').disabled);
 await p.click('#download');await p.waitForFunction(()=>document.getElementById('status').textContent.includes('Idaho · Saved topo'),null,{timeout:60000});
 await p.click('#moreTool');

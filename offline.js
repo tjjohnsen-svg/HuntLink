@@ -6,7 +6,10 @@ import { addWind } from './wind.js';
 const $ = id => document.getElementById(id);
 const topo = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'USGS The National Map';
-const map = L.map('map', {minZoom: 5, maxZoom: 18}).setView([46.4,-117.4], 6);
+// Open where you were last looking (this phone only); the first time, the northwest.
+let start = [[46.4,-117.4], 6];
+try { const v = JSON.parse(localStorage.getItem('huntlinkView')); if (Array.isArray(v) && v.slice(0,3).every(Number.isFinite) && v[2]>=5 && v[2]<=18) start = [[v[0],v[1]], v[2]]; } catch {}
+const map = L.map('map', {minZoom: 5, maxZoom: 18}).setView(...start);
 const onlineTiles = L.tileLayer(topo, {attribution, maxNativeZoom: 16, maxZoom: 18, crossOrigin: true});
 const aerialOnline = L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', {attribution:'USGS The National Map / USDA', maxNativeZoom: 16, maxZoom: 18, crossOrigin: true});
 // Topo or satellite: one tap, remembered on this phone (shared with the group map). Topo on a first visit.
@@ -35,7 +38,7 @@ function showGroup() {
     L.circleMarker([h.lat,h.lng],{radius:8,color:'#fff',weight:2,dashArray:'3 3',fillColor:'#a1887f',fillOpacity:.8}).addTo(groupLayer).bindTooltip(tip,{permanent:true,direction:'top'});
   }
 }
-const waypoints = setupWaypoints(map, $, () => area && L.latLngBounds(area.bounds));
+const waypoints = setupWaypoints(map, $, () => viewing && area ? L.latLngBounds(area.bounds) : null);
 
 let questionGPS=false;
 const questions=setupQuestions({
@@ -52,7 +55,7 @@ const questions=setupQuestions({
   releaseFix:()=>{if(questionGPS){stopGPS();$('gps').textContent='GPS off.';}},
   context:()=>{
     let inGroup=false; try{inGroup=!!(localStorage.getItem('huntlinkGroup')||localStorage.getItem('huntlinkName'));}catch{}
-    if(!inGroup&&!cachedHunters().length) return 'No active group on this phone, so I can only answer about your saved waypoints. Create or join a group on the group map to ask about hunters.';
+    if(!inGroup&&!cachedHunters().length) return 'No active group on this phone, so I can only answer about your saved waypoints. Start or join a group (buttons under the map) to ask about hunters.';
     if(!$('groupToggle').checked) return 'Group spots are hidden. Turn on "Show group\'s last known spots" to ask about hunters.';
     return '';
   },
@@ -190,7 +193,6 @@ function controls() {
   $('saved').hidden = viewing || !areas.length || !!controller;
   $('resume').hidden = viewing || !pending || !!controller;
   $('choose').hidden = !viewing;
-  $('waypointTool').hidden = !viewing;
   $('delete').hidden = !viewing;
   $('locate').hidden = !!controller;
   $('stopGps').hidden = watch===null;
@@ -310,7 +312,7 @@ function choose() {
   parcels.remove().clearLayers();
   $('landLabel').textContent='Include public-land boundaries';
   $('landToggle').checked=true;
-  viewing=false; waypoints.hide(); stopGPS(); $('gps').textContent=''; $('storageNote').hidden=true;
+  viewing=false; waypoints.show(); stopGPS(); $('gps').textContent=''; $('storageNote').hidden=true;
   localTiles?.remove(); map.setMaxBounds(null); map.setMinZoom(5);
   applyBase(); listAreas(); controls(); updatePlan();
 }
@@ -453,6 +455,12 @@ $('delete').onclick=async()=>{
 };
 map.on('moveend',updatePlan);
 window.addEventListener('pagehide',()=>{stopGPS();controller?.abort();});
+// With no group yet, the buttons to start or join one sit under the map; in a group, the way back to the group map does.
+let inGroup=false, groupName='';
+try { const saved=JSON.parse(localStorage.getItem('huntlinkGroup')); inGroup=!!(saved?.g||localStorage.getItem('huntlinkName')); groupName=String(saved?.name||''); } catch {}
+$('groupMapLink').hidden=!inGroup; $('groupBar').hidden=inGroup;
+if (groupName) { $('groupLabel').textContent=groupName; $('groupLabel').hidden=false; }
+try { const note=sessionStorage.getItem('huntlinkNote'); if (note) { sessionStorage.removeItem('huntlinkNote'); $('soloNote').textContent=note; $('soloNote').hidden=false; } } catch {}
 try {
   const viewer=new URL('./offline.html',location.href).href;
   const registration=await navigator.serviceWorker.getRegistration(viewer) || await navigator.serviceWorker.register('./sw.js');
@@ -482,6 +490,9 @@ try {
   window.addEventListener('pageshow',showGroup);
   setInterval(showGroup,60000);
   if (area) showSaved(); else choose();
+  map.on('moveend',()=>{ if (!viewing) try { const c=map.getCenter(); localStorage.setItem('huntlinkView',JSON.stringify([+c.lat.toFixed(5),+c.lng.toFixed(5),map.getZoom()])); } catch {} });
+  // If this phone already allowed location, show the GPS dot right away (nothing is asked and nothing leaves the phone).
+  navigator.permissions?.query({name:'geolocation'}).then(r=>{ if (r.state==='granted' && watch===null && !controller) startGPS(); }).catch(()=>{});
 } catch {
   $('status').textContent='Offline storage is unavailable. Open HuntLinq online in a browser with device storage enabled and try again.';
 }

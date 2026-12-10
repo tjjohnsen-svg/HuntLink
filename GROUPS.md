@@ -29,7 +29,7 @@ The rules in `database.rules.json` keep each group private to its own members. `
 
 ## Moving the original crew
 
-1. Open huntlinq.com, tap Create a group, and name it (for example "TJ's crew").
-2. Copy the group password (or tap Share invite link) and send it in your group text. Each hunter taps Join a group and types it in, or taps the link, then types a name and joins. This phone is then remembered, so there's no password at each launch.
-3. While people move over, "In the original HuntLinq group? Use its password here" on the Start screen still opens the old group.
+1. Open huntlinq.com, tap Start a group under the map, and type your name.
+2. Tap Text the invite and pick your crew. Each hunter taps the link, types a name and joins (or taps Join a group and types the password read out loud). This phone is then remembered, so there's no password at each launch.
+3. While people move over, "In the original HuntLinq group? Use its password here" on the Join a group screen still opens the old group.
 4. Once everyone has moved over, ask for the follow-up that removes the old password option. Then, in the console's Data tab, delete `config`, `members` and `locations` at the top level. Only latest spots live there, so no history is lost.

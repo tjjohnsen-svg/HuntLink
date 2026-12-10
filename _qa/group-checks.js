@@ -7,7 +7,10 @@ ok($('howGroups').textContent.includes('group password'),'Start says in one line
 ok([...$('start').querySelectorAll('a')].some(a=>a.getAttribute('href')==='./help.html'),'Start links to Help');
 ok($('start').textContent.includes('No account needed')&&[...$('start').querySelectorAll('a')].some(a=>a.getAttribute('href')==='./privacy.html'),'Start says no account is needed and links to privacy');
 $('startGroup').click();ok(!$('create').hidden&&$('start').hidden&&$('create').textContent.includes('Use any name you want'),'Create a group opens the create form with the name hint');
-$('create').querySelector('.back').click();ok(!$('start').hidden,'Back returns to Start');
+ok(!$('groupNameInput')&&$('create').textContent.includes('Start a group')&&!$('create').textContent.includes('Group name'),'starting a group asks for a name only');
+$('create').querySelector('.back').click();ok((window.soloTo||[]).length===1,'Back goes to the map (the solo map), not a Start screen');
+ok($('textInvite').textContent==='Text the invite'&&$('createdPass').classList.contains('big')&&$('shareInvite').textContent==='Text the invite','the invite step has one big Text the invite button and the password in large type');
+ok($('joinTypeInstead')&&$('codeLegacy'),'a bad link can fall back to typing the password');
 $('joinWithCode').click();ok(!$('code').hidden&&$('codeInput').placeholder==='K7P4Q-X9M2T-R3H8W-N6BZD','Join a group asks for the group password');
 $('codeInput').value='abc';$('codeForm').dispatchEvent(new Event('submit',{cancelable:true}));await flush();ok($('codeError').textContent.includes('20 letters and numbers'),'a too-short password is caught before going online');
 $('code').querySelector('.back').click();

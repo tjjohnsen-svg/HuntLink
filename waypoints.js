@@ -24,6 +24,8 @@ export function setupWaypoints(map, $, savedBounds) {
   let points = [], fix = null, expiry, picking = false, visible = false, busy = false;
   let revision = 0;
 
+  // With no saved area open, waypoints work anywhere on the map; with one open, only inside it.
+  const inside = point => { const bounds = savedBounds(); return !bounds || bounds.contains(point); };
   function selected() {
     return points.find(p => String(p.id) === list.value);
   }
@@ -50,7 +52,7 @@ export function setupWaypoints(map, $, savedBounds) {
         text += meters <= fix.coords.accuracy + (point.accuracy || 0)
           ? 'Within GPS accuracy.' : distance + ' ' + direction + ' · straight line, true north.';
       }
-      if (!savedBounds()?.contains(point)) text += ' Outside this saved map.';
+      if (!inside(point)) text += ' Outside this saved map.';
     }
     $('returnInfo').textContent = text;
   }
@@ -63,7 +65,7 @@ export function setupWaypoints(map, $, savedBounds) {
   function select(id, center = false) {
     list.value = String(id ?? '');
     const point = selected();
-    const onMap = point && savedBounds()?.contains(point);
+    const onMap = point && inside(point);
     $('showPoint').disabled = !onMap;
     $('renamePoint').disabled = $('deletePoint').disabled = !point;
     if (onMap && center) map.setView(point,Math.max(16,map.getZoom()));
@@ -79,7 +81,7 @@ export function setupWaypoints(map, $, savedBounds) {
     list.replaceChildren(new Option('Select a waypoint',''));
     for (const point of points) {
       list.add(new Option(point.name,String(point.id)));
-      if (!savedBounds()?.contains(point)) continue;
+      if (!inside(point)) continue;
       const label = document.createElement('span');
       label.textContent = point.name;
       const pin = L.circleMarker(point,{radius:8,color:'#fff',weight:2,fillOpacity:1,bubblingMouseEvents:false})
@@ -121,7 +123,7 @@ export function setupWaypoints(map, $, savedBounds) {
   }
   function mark(point, accuracy) {
     if (busy) return;
-    if (!savedBounds()?.contains(point)) {
+    if (!inside(point)) {
       $('waypointHint').textContent='Choose a point inside the downloaded area.';
       return;
     }
@@ -139,7 +141,7 @@ export function setupWaypoints(map, $, savedBounds) {
     picking=true; map.huntlinqPicking=true; map.closePopup();
     map.getContainer().style.cursor='crosshair';
     $('pickPoint').textContent='Cancel map pick';
-    $('waypointHint').textContent='Tap the truck, camp, or gate location on the saved map. Public-land details are paused until you finish.';
+    $('waypointHint').textContent='Tap the truck, camp, or gate location on the map. Public-land details are paused until you finish.';
   };
   map.on('click', e => { if (visible && picking) mark(e.latlng,null); });
   $('waypoints').ontoggle = () => { if (!$('waypoints').open && picking) { cancelPick(); $('waypointHint').textContent=''; } };

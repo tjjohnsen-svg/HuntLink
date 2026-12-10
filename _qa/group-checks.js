@@ -331,4 +331,26 @@ advanceTime(2000);sample();await flush();ok(!sharing&&!running&&$('status').text
 local.set('huntlinkSharing',{uid:'synthetic',at:now,until:now-1});ok(!sharingToResume(),'an ended timer never resumes sharing after a restart');
 local.clear('huntlinkSharing');$('shareFor').value='0';$('shareFor').dispatchEvent(new Event('change'));
 $('logout').click();await flush();ok(!localStorage.getItem('huntlinkLastKnown')&&!localStorage.getItem('huntlinkSharing'),'leave clears device caches');
+// iPhone "Allow Once" follow-up: location turned off shows phone-specific steps; My location and returning to the page restart a stalled watch.
+{
+ await join('test-only');
+ $('locate').click();gpsError({code:1,message:'denied'});await flush();
+ const desktopHelp=$('status').textContent;
+ ok(!running&&desktopHelp.includes('Location is off for HuntLinq')&&desktopHelp.includes('Safari Websites')&&desktopHelp.includes('Android')&&desktopHelp.includes('tap My location again'),'denied location explains iPhone and Android steps: '+desktopHelp);
+ Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'});
+ $('locate').click();gpsError({code:1,message:'denied'});await flush();
+ ok($('status').textContent.includes('On iPhone:')&&$('status').textContent.includes('While Using the App')&&!$('status').textContent.includes('On Android:'),'iPhone sees iPhone steps only');
+ $('share').click();await flush();gpsError({code:1,message:'denied'});await flush();
+ ok(!sharing&&$('status').textContent.includes('tap Start sharing again'),'denied while sharing names Start sharing');
+ delete navigator.userAgent;
+ // Stalled watch: running, but no fresh fix. Tapping My location starts a new watch.
+ $('locate').click();sample();await flush();ok(running&&fix,'locate got a fix');
+ const stalled=gps;advanceTime(40000);$('locate').click();
+ ok(running&&gps!==stalled,'My location restarts a watch with no fresh fix');
+ // Returning to the page restarts My location when the fix is old.
+ advanceTime(40000);const beforeReturn=gps;visibility(true);visibility(false);window.dispatchEvent(new Event('pageshow'));await flush();
+ ok(running&&gps!==beforeReturn,'returning to the page restarts a stalled My location watch');
+ const fresh=gps;sample();visibility(true);visibility(false);await flush();
+ ok(gps===fresh,'returning with a fresh fix keeps the watch');
+}
 document.title='PASS '+innerWidth+'x'+innerHeight+' map '+size.x+'x'+size.y+' '+answers.length+' checks';document.body.textContent=document.title;

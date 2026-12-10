@@ -167,6 +167,17 @@ let uid=null, name='', joined=false, connected=false, offset=0, unsubscribe=null
 let ownMarker=null, circle=null, watch=null, fix=null, sharing=false, armed=false, writing=false, lastSent=0, epoch=0;
 let locations={}, markers=new Map(), busy=false;
 let sharingPaused=false, earliestFix=0;
+// gpsWanted: My location was tapped and not turned off, so the dot comes back when the page does. gpsDenied: the phone refused location.
+let gpsWanted=false, gpsDenied=false, lastGPSReturn=0;
+// One plain-English fix for "location is off", worded for the phone in hand.
+function locationHelp(button){
+ const ua=navigator.userAgent;
+ const apple=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+ const again=' Then tap '+button+' again.';
+ if(apple)return 'Location is off for HuntLinq. On iPhone: Settings > Privacy & Security > Location Services: turn it on, tap Safari Websites, choose While Using the App and turn on Precise Location.'+again+' If iPhone asks, choose Allow While Using App instead of Allow Once.';
+ if(/Android/.test(ua))return 'Location is off for HuntLinq. On Android: turn on Location in Settings, then in Chrome tap the icon left of the address > Permissions > Location > Allow.'+again;
+ return 'Location is off for HuntLinq. iPhone: Settings > Privacy & Security > Location Services > Safari Websites > While Using the App. Android: turn on Location in Settings and allow location for this site in Chrome.'+again;
+}
 let lastFixSent=null, watchGeneration=0, pendingLeave=null, finishingLeave=false;
 let haveSnapshot=false, shareUntil=0;
 let everConnected=false, gpsWeak=false, lastPoll=0, lastCoarse=0, lastSentOk=0, wakeLock=null, cleaned=new Map(), lastCache='';
@@ -228,7 +239,7 @@ const questions=setupQuestions({
   if(questionGPS){
    questionGPS=false;
    if(selectedHunter!==null) detailOnlyGPS=true;
-   else if(!sharing){stopGPS();if(joined)status('GPS stopped. Sharing off.');}
+   else if(!sharing){gpsWanted=false;stopGPS();if(joined)status('GPS stopped. Sharing off.');}
   }
  }
 });
@@ -249,7 +260,7 @@ function closeDetails(){
  $('hunterDetails').hidden=true;
  $('hunterReading').textContent='';
  if(detailOnlyGPS && questions.needsFix()){detailOnlyGPS=false;questionGPS=true;}
- if(detailOnlyGPS){detailOnlyGPS=false;stopGPS();if(joined)status('GPS stopped. Sharing off.');}
+ if(detailOnlyGPS){detailOnlyGPS=false;gpsWanted=false;stopGPS();if(joined)status('GPS stopped. Sharing off.');}
 }
 $('closeDetails').onclick=closeDetails;
 function updateDetails(){
@@ -450,16 +461,18 @@ function onPosition(p,generation){
 function startGPS(highAccuracy=true){
  if(!navigator.geolocation){status('GPS is unavailable.');return false;}
  if(watch!==null)return true;
+ gpsWanted=true;gpsDenied=false;
  status(highAccuracy?'Finding your location...':'Trying standard location accuracy...');
  const generation=++watchGeneration;
  lastPoll=Date.now();
- watch=navigator.geolocation.watchPosition(p=>onPosition(p,generation),e=>onGPSError(e,generation),{enableHighAccuracy:highAccuracy,maximumAge:earliestFix?0:5000,timeout:20000});
+ watch=navigator.geolocation.watchPosition(p=>onPosition(p,generation),e=>onGPSError(e,generation),{enableHighAccuracy:highAccuracy,maximumAge:earliestFix?0:5000,timeout:30000});
  return true;
 }
 function onGPSError(e,generation){
  if(!joined||generation!==watchGeneration)return;
  if(e.code===1){
-  const message='Location permission is off. Allow location for this site in your phone and browser settings, then tap '+(sharing?'Start sharing':'My location')+' again.';
+  const message=locationHelp(sharing?'Start sharing':'My location');
+  gpsWanted=false;gpsDenied=true;
   if(sharing)void stopSharing(message);
   else{stopGPS();status(message);}
   return;
@@ -483,7 +496,13 @@ function pollGPS(){
  const generation=watchGeneration;
  navigator.geolocation.getCurrentPosition(p=>onPosition(p,generation),e=>onGPSError(e,generation),{enableHighAccuracy:true,maximumAge:0,timeout:15000});
 }
-$('locate').onclick=()=>{detailOnlyGPS=false;questionGPS=false;if(ownMarker)map.setView(ownMarker.getLatLng(),16);startGPS();};
+$('locate').onclick=()=>{
+ detailOnlyGPS=false;questionGPS=false;gpsDenied=false;
+ if(ownMarker)map.setView(ownMarker.getLatLng(),16);
+ // A watch that is running without a fresh fix (for example after iPhone's one-time "Allow Once" ran out) is started again.
+ if(watch!==null&&!freshFix()){navigator.geolocation.clearWatch(watch);watch=null;}
+ startGPS();
+};
 async function arm(){
  if(!joined||!sharing||sharingPaused||!connected)return;
  armed=true;void publishFix();
@@ -521,7 +540,7 @@ function stopGPS(){
 // Sharing intent survives a reload or the phone discarding the tab, for up to 12 hours.
 function rememberSharing(){if(uid)local.set('huntlinkSharing',{uid,g:group?.g||null,at:Date.now(),until:shareUntil});}
 function stopLocally(){
- sharing=false;sharingPaused=false;earliestFix=0;armed=false;epoch++;lastSentOk=0;shareUntil=0;stopGPS();updateSharing();
+ sharing=false;sharingPaused=false;earliestFix=0;armed=false;epoch++;lastSentOk=0;shareUntil=0;gpsWanted=false;stopGPS();updateSharing();
  local.clear('huntlinkSharing');releaseWake();
 }
 async function stopSharing(guidance=''){
@@ -587,7 +606,8 @@ function pauseVisibleSharing(){
  status('Sharing paused while HuntLinq is hidden.');
 }
 function resumeVisibleSharing(){
- if(document.hidden||!joined||!sharing||!sharingPaused)return;
+ if(document.hidden||!joined)return;
+ if(!sharing||!sharingPaused){resumePrivateGPS();return;}
  if(checkShareTimer())return;
  sharingPaused=false;earliestFix=Date.now();lastSent=0;
  render();
@@ -601,6 +621,17 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',pauseVisibleSharing);
 window.addEventListener('pageshow',resumeVisibleSharing);
+// iPhone and Android can stop a page's GPS while it is in the background, sometimes without an error.
+// When the page shows again, restart My location (not sharing, which resumeVisibleSharing above handles).
+function resumePrivateGPS(){
+ if(document.hidden||!joined||sharing||!gpsWanted||gpsDenied)return;
+ if(Date.now()-lastGPSReturn<2000)return;
+ if(watch!==null&&fix&&Date.now()-fix.time<15000)return;
+ lastGPSReturn=Date.now();
+ if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null;}
+ const wasDetail=detailOnlyGPS, wasQuestion=questionGPS;
+ startGPS();detailOnlyGPS=wasDetail;questionGPS=wasQuestion;
+}
 // Retain only the anonymous ID needed to retry an interrupted leave after reload.
 function showPendingLeave(){
  $('retryLeave').hidden=!pendingLeave;

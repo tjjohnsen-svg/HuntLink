@@ -58,13 +58,14 @@
 <section id="unlock" class="screen" hidden><form id="unlockForm" method="post" action="./" autocomplete="on"><h1 id="unlockTitle">Group password</h1><p id="unlockWhy">Your group leader set a lock password for this group. Type it to open the map.</p><label>Your name<input id="unlockName" name="username" autocomplete="username" readonly></label><label>Lock password<input id="unlockPass" name="password" type="password" required autocomplete="current-password" placeholder="Lock password"></label><button class="primary" id="unlockGo" type="submit">Open the group map</button><div class="formError" id="unlockError" role="status"></div><button type="button" id="unlockLeave">Leave this group</button><a class="offlineLink" href="./offline.html">Offline topo maps</a></form></section>
 <section id="login" hidden><form id="loginForm" method="post" action="./" autocomplete="on"><h1>🌲 HuntLinq</h1><p>See your hunting group on the map.</p><label>Your name<input id="name" name="username" maxlength="50" required autocomplete="username" autocapitalize="words" spellcheck="false" placeholder="Name on map"><small class="hint" id="nameHint">Use any name you want — it's what your group sees on the map.</small></label><label>Hunt group password<input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Shared password"></label><p id="loginNote" role="status" hidden></p><button class="primary" id="enter" type="submit" disabled>Enter HuntLinq</button><button type="button" class="back" id="legacyBack">Back to start</button><p>Sharing is off until you turn it on. Everyone with the group password can see your shared location. If you lose signal while sharing, the group keeps seeing your last shared spot for up to 6 hours. Stop sharing to remove it.</p><a class="offlineLink" href="./offline.html">Offline topo maps</a><a class="privacyLink" href="./privacy.html">Privacy</a><button id="retryLeave" type="button" hidden>Retry server cleanup</button><button id="reload" type="button" hidden onclick="location.reload()">Reload</button><div id="error" role="status">Connecting...</div></form></section>
 <script>
-// Pick the first screen right away: an invite link, a remembered group (straight to the map), the original password login, or the map with no group (the solo map, offline.html).
+// Pick the first screen right away: an invite link, a remembered group (straight to the map), or the map with no group (the solo map, offline.html).
+// A phone that only remembers the original shared-password group (huntlinkName) lands on the solo map like a new phone. It can get back in through Join a group, "In the original HuntLinq group?".
 // Nothing here talks to Firebase: a phone with no group never signs in.
 (()=>{let s='';try{const h=location.hash,L=localStorage;
  if(/^#join=/.test(h))s='join';
  else if(h==='#create')s='create';else if(h==='#code')s='code';else if(h==='#start')s='start';
  else if(h==='#demo'||L.getItem('huntlinkGroup')||(L.getItem('huntlinkGroups')||'[]')!=='[]')s='';
- else if(L.getItem('huntlinkName')||L.getItem('huntlinkPendingLeave'))s='login';
+ else if(!h&&(L.getItem('huntlinkPendingLeave')||L.getItem('huntlinkPendingStop')))s='';  // an unfinished leave from the original group: this page finishes the cleanup quietly, then goes to the map
  else{window.huntlinqSolo=true;location.replace('./offline.html');}
 }catch{window.huntlinqSolo=true;location.replace('./offline.html');}
 if(s)document.getElementById(s).hidden=false;})();
@@ -1192,7 +1193,14 @@ if(!soloRedirect)try{
  try{pendingLeave=localStorage.getItem('huntlinkPendingLeave');}catch{}
  const joinKey=(location.hash.match(/^#join=([A-Za-z0-9_-]{22,43})$/)||[])[1];
  const saved=local.get('huntlinkGroup');
- if(pendingLeave){showScreen('login');storage.clear();name='';$('name').value='';$('error').textContent='You left on this phone. Server cleanup is pending until connected.';await finishLeave();}
+ if(pendingLeave&&!location.hash&&!(saved?.g)&&!myGroups().length){
+  // Unfinished leave from the original group: retry the server cleanup quietly in the background (no password screen), and show the map.
+  // If it can't finish yet, the flag stays and the next launch tries again.
+  storage.clear();name='';
+  await whenConnected(5000);
+  try{await withTimeout(finishLeave(),8000);}catch{}  // not connected: keeps the flag for next time
+  goSolo();
+ }
  else if(joinKey){void showJoin(joinKey);}
  else if(/^#join=/.test(location.hash)){clearJoinHash();showScreen('code');$('codeError').textContent='That invite link looks cut off. Type the group password instead, or ask for a new link.';}
  else if(location.hash==='#create'){clearJoinHash();$('startGroup').onclick();}
@@ -1210,15 +1218,14 @@ if(!soloRedirect)try{
   enterGroup(myGroups()[0]);
  }
  else if(uid&&name){
-  // Original password group, returning hunter: always show the login with the name filled in and ask for the group password again.
-  // Also drop this phone's group membership so the server needs the password again too.
-  // Deleting your own membership or location is always allowed by database.rules.json, even offline (it is sent when signal returns).
-  showScreen('login');
-  remove(memberRef()).catch(()=>{});
-  if(local.get('huntlinkPendingStop')===uid)remove(ownRef()).then(()=>local.clear('huntlinkPendingStop')).catch(()=>{});
-  if(!sharingToResume())local.clear('huntlinkSharing');
-  loginNote(sharingToResume()?'Welcome back. You were sharing when HuntLinq closed. Sharing is paused until you enter the group password.':'Welcome back. Enter the group password to open the group map.');
-  $('error').textContent='';$('password').focus();
+  // Original password group, returning hunter: land on the solo map like everyone else, not the password screen.
+  // The name stays saved so the original password login can fill it in. If "Stop sharing" never reached the server, finish removing this phone's spot.
+  // Reaching the original group again: Join a group, then "In the original HuntLinq group? Use its password here".
+  if(local.get('huntlinkPendingStop')===uid){
+   await whenConnected(5000);
+   if(connected)try{await withTimeout(remove(ownRef()),8000);local.clear('huntlinkPendingStop');}catch{}
+  }
+  goSolo();
  }else{
   if(saved)local.clear('huntlinkGroup');
   local.clear('huntlinkGroups');goSolo();

@@ -65,7 +65,7 @@ const questions=setupQuestions({
   findFix:()=>{if(watch===null){questionGPS=true;startGPS();}},
   releaseFix:()=>{if(questionGPS){gpsWanted=false;stopGPS();$('gps').textContent='GPS off.';}},
   context:()=>{
-    let inGroup=false; try{inGroup=!!(localStorage.getItem('huntlinkGroup')||localStorage.getItem('huntlinkName'));}catch{}
+    let inGroup=false; try{inGroup=!!localStorage.getItem('huntlinkGroup');}catch{}
     if(!inGroup&&!cachedHunters().length) return 'No active group on this phone, so I can only answer about your saved waypoints. Start or join a group (buttons under the map) to ask about hunters.';
     if(!$('groupToggle').checked) return 'Group spots are hidden. Turn on "Show group\'s last known spots" to ask about hunters.';
     return '';
@@ -507,7 +507,7 @@ map.on('moveend',updatePlan);
 window.addEventListener('pagehide',()=>{stopGPS();controller?.abort();});
 // With no group yet, the buttons to start or join one sit under the map; in a group, the way back to the group map does.
 let inGroup=false, groupName='';
-try { const saved=JSON.parse(localStorage.getItem('huntlinkGroup')); inGroup=!!(saved?.g||localStorage.getItem('huntlinkName')); groupName=String(saved?.name||''); } catch {}
+try { const saved=JSON.parse(localStorage.getItem('huntlinkGroup')); inGroup=!!saved?.g; groupName=String(saved?.name||''); } catch {}
 $('groupMapLink').hidden=!inGroup; $('groupBar').hidden=inGroup;
 if (groupName) { $('groupLabel').textContent=groupName; $('groupLabel').hidden=false; }
 try { const note=sessionStorage.getItem('huntlinkNote'); if (note) { sessionStorage.removeItem('huntlinkNote'); $('soloNote').textContent=note; $('soloNote').hidden=false; } } catch {}

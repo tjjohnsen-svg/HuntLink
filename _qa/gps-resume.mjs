@@ -49,17 +49,17 @@ try{
  await js("locate.click()");
  ok(await live()===1,'My location starts one watch');
  await js("__fix()");
- ok((await gpsText()).includes('Your location'),'fix shows the dot: '+await gpsText());
+ ok((await gpsText()).includes('Your blue dot'),'fix shows the dot: '+await gpsText());
  // Timeout after a fix: keep the dot and the watch.
  await js("__err(3)");
- ok(await live()===1 && (await gpsText()).includes('Your location') && (await gpsText()).includes('Weak GPS'),'timeout after a fix keeps the dot and the watch: '+await gpsText());
+ ok(await live()===1 && (await gpsText()).includes('Your blue dot') && (await gpsText()).includes('Weak GPS'),'timeout after a fix keeps the dot and the watch: '+await gpsText());
  // iPhone froze the page: pagehide stops the watch; coming back restarts it.
  await js("dispatchEvent(new PageTransitionEvent('pagehide'));true");
  ok(await live()===0,'page hidden stops the watch');
  await js("__hide(true);__hide(false);dispatchEvent(new PageTransitionEvent('pageshow'));true");
  ok(await live()===1,'coming back restarts the watch');
  await js("__fix()");
- ok((await gpsText()).includes('Your location'),'new fix after return shows the dot again');
+ ok((await gpsText()).includes('Your blue dot'),'new fix after return shows the dot again');
  // Stop GPS: coming back does not restart it.
  await js("stopGps.click();dispatchEvent(new PageTransitionEvent('pagehide'));__hide(true);__hide(false);dispatchEvent(new PageTransitionEvent('pageshow'));true");
  ok(await live()===0 && (await gpsText())==='GPS off.','after Stop GPS, coming back leaves GPS off');

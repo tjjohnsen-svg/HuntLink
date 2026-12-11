@@ -74,7 +74,7 @@ await A.page.click('#share'); await A.page.waitForTimeout(3000);
 ok((await tone(A))==='tone-live' && (await txt(A,'status')).includes('Sharing live'),'status bar live: '+await txt(A,'status'));
 await B.page.waitForFunction(()=>document.getElementById('friends').textContent.includes('Alice'),null,{timeout:15000});
 await B.page.click('#locate'); await B.page.waitForTimeout(2000);
-const bl=await friends(B); ok(/Alice Smith · GPS fix \d+s ago · ±26 ft · \d+ yd (N|NE|E|SE|S|SW|W|NW)/.test(bl),'list shows color/initials row with distance: '+bl);
+const bl=await friends(B); ok(/Alice Smith · about [\d,]+ yd (N|NE|E|SE|S|SW|W|NW) · updated \d+s ago/.test(bl),'list shows color/initials row with distance: '+bl);
 ok(await B.page.locator('.hunter-dot').first().textContent()==='AS','marker initials AS');
 await B.page.screenshot({path:shots+'01-bob-live.png'});
 // 1. stationary heartbeat: no movement for 150 s
@@ -99,17 +99,17 @@ ok((await admin('GET','locations/'+aliceUid))?.updatedAt===heldSpot,'sharing did
 await mkdir(notes,{recursive:true}); await A.page.screenshot({path:notes+'login-return.png'});
 await enterAgain(A,'wrong-password');
 ok(!(await A.page.locator('#app').isVisible()) && (await txt(A,'error')).includes('Wrong password'),'wrong password on return is refused: '+await txt(A,'error'));
-await enterAgain(A); await A.page.waitForTimeout(1500);
+await enterAgain(A); await A.page.waitForSelector('#resumeCard:not([hidden])',{timeout:15000}); await A.page.click('#resumeKeep'); await A.page.waitForTimeout(1500);
 ok((await txt(A,'share')).includes('Stop sharing'),'sharing resumes after the password is entered again: '+await txt(A,'status'));
 // 6/7. offline: Alice drops signal -> stays as last-known on Bob's map
 await A.ctx.setOffline(true); await A.page.waitForTimeout(6000);
 ok((await tone(A))==='tone-offline' && (await txt(A,'connection'))==='Offline','alice offline tone: '+await txt(A,'status'));
 await B.page.waitForTimeout(90000);
-const bl3=await friends(B); ok(bl3.includes('Alice Smith · Last seen'),'offline hunter kept as last-known: '+bl3);
+const bl3=await friends(B); ok((bl3.includes('Alice Smith · ')&&bl3.includes('last seen')),'offline hunter kept as last-known: '+bl3);
 ok(await B.page.locator('.hunter-dot.last').count()===1,'last-known marker faded');
 await B.page.screenshot({path:shots+'03-bob-last-known.png'});
 await A.ctx.setOffline(false);
-await A.page.waitForFunction(()=>document.getElementById('connection').textContent==='Online',null,{timeout:60000});
+await A.page.waitForFunction(()=>document.getElementById('connection').hidden,null,{timeout:60000});
 await A.page.waitForTimeout(3000);
 ok(!(await txt(A,'status')).includes('Offline'),'reconnect status updated: '+await txt(A,'status'));
 // cache for offline map

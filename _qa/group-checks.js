@@ -28,7 +28,7 @@ const join=async pass=>{$('name').value='Tester';$('password').value=pass;$('log
 await join('denied');ok($('app').hidden&&$('error').textContent.includes('Wrong password')&&!$('error').textContent.includes('rules'),'denied login says wrong password');
 await join('test-only');ok(!$('app').hidden&&!running&&records.length===0,'join private');
 ok(!Object.keys(localStorage).some(k=>String(localStorage.getItem(k)).includes('test-only'))&&$('password').value==='','group password is never kept on the phone');
-ok(document.querySelector('#app h1')?.textContent.includes('HuntLinq')&&$('notice').textContent.includes('HuntLinq')&&!$('notice').textContent.includes('HuntLink'),'group map heading and tip say HuntLinq');
+ok(document.querySelector('#app h1')?.textContent.includes('HuntLinq')&&!document.body.innerText.includes('HuntLink'),'group map heading says HuntLinq');
 map.invalidateSize();const size=map.getSize();ok(size.x>200&&size.y>100,'usable map space');
 ok(document.documentElement.scrollWidth<=innerWidth,'portrait fits horizontally');map.removeLayer(aerial);map.addLayer(topo);ok(map.hasLayer(topo),'topo selectable');
 const rail=document.querySelector('#app nav');
@@ -36,7 +36,7 @@ ok(rail.getBoundingClientRect().right<=map.getContainer().getBoundingClientRect(
 ok([...rail.children].filter(tool=>!tool.hidden).every(tool=>tool.offsetHeight>=44 && tool.querySelector('svg') && tool.textContent.trim()),'labeled icon touch targets');
 // One Topo/Satellite button: each tap shows the other basemap, never both.
 $('layersTool').click();
-ok(map.hasLayer(aerial)&&!map.hasLayer(topo)&&$('layersTool').textContent.trim()==='Topo','from topo, one tap shows satellite and the button offers Topo');
+ok(map.hasLayer(aerial)&&!map.hasLayer(topo)&&$('layersTool').textContent.trim()==='Show topo','from topo, one tap shows satellite and the button offers Show topo');
 const parcelButtonInNav=$('publicLandTool');
 ok(!map.hasLayer(publicLand) && parcelButtonInNav.getAttribute('aria-pressed')==='false','parcels start off');
 ok($('morePanel').contains(parcelButtonInNav)&&$('morePanel').contains($('askTool'))&&$('morePanel').contains($('logout')),'public land, Hunt Assistant and Leave group live in More');
@@ -44,7 +44,7 @@ $('moreTool').click();ok(!$('morePanel').hidden&&$('moreTool').getAttribute('ari
 parcelButtonInNav.click();
 ok(map.hasLayer(aerial) && map.hasLayer(publicLand) && parcelButtonInNav.getAttribute('aria-pressed')==='true','satellite retains parcel overlay');
 $('layersTool').click();
-ok(map.hasLayer(topo) && !map.hasLayer(aerial) && map.hasLayer(publicLand) && $('layersTool').textContent.trim()==='Satellite','topo retains parcel overlay');
+ok(map.hasLayer(topo) && !map.hasLayer(aerial) && map.hasLayer(publicLand) && $('layersTool').textContent.trim()==='Show satellite','topo retains parcel overlay');
 $('moreTool').click();ok($('morePanel').hidden,'More closes again');
 // Pick a basemap through the one button: [0] topo, [1] satellite.
 const baseChoices=[{click:()=>{if(!map.hasLayer(topo))$('layersTool').click();}},{click:()=>{if(!map.hasLayer(aerial))$('layersTool').click();}}];
@@ -185,27 +185,27 @@ const peer=(lat,lng,extra={})=>({name:'Buddy',lat,lng,accuracy:4,measuredAt:now-
 }
 listeners.locations({a:peer(0.001,0)});
 $('friends').firstChild.click();
-ok(running&&!sharing&&read().includes('GPS fix 7s ago'),'tap starts private GPS and shows fix age immediately');
-fixAt(0,0);ok(read().includes('Est. 122 yd · N (true north)'),'known north distance in yards');
+ok(running&&!sharing&&read().includes('updated 7s ago'),'tap starts private GPS and shows how old the spot is immediately');
+fixAt(0,0);ok(read().includes('about 122 yd N')&&!read().includes('true north')&&!read().includes('Est.'),'known north distance in yards, in plain words');
 ok(records.length===0,'selecting hunter never publishes');
-ok(map.getCenter().distanceTo([0.001,0])<1,'first private fix keeps selection in view');
+ok(map.getCenter().distanceTo([0.001,0])<3,'first private fix keeps selection in view');
 $('closeDetails').click();ok(!running&&$('hunterDetails').hidden,'close stops detail-only GPS');
 markers.get('a').getElement().dispatchEvent(new MouseEvent('click',{bubbles:true}));
 ok(!$('hunterDetails').hidden&&running,'map dot opens details');
 fixAt(0,0);
 for (const [lat,lng,d] of [[1,1,'NE'],[0,1,'E'],[-1,1,'SE'],[-1,0,'S'],[-1,-1,'SW'],[0,-1,'W'],[1,-1,'NW']]){
  listeners.locations({a:peer(lat*0.02,lng*0.02)});
- ok(read().includes('yd · '+d+' (true north)'),'long range yards and direction '+d);
+ ok(read().includes('yd '+d+' · '),'long range yards and direction '+d);
 }
-listeners.locations({a:peer(0,0)});ok(read().includes('0 yd')&&read().includes('direction uncertain'),'coincident GPS uncertainty');
+listeners.locations({a:peer(0,0)});ok(read().includes('0 yd')&&read().includes('very close to you'),'coincident spots say very close');
 listeners.locations({a:peer(0.001,0,{measuredAt:now-45000})});
-ok(read().includes('Last known fix 45s ago'),'stale peer uses measurement age');
+ok(read().includes('last seen 45s ago'),'stale peer uses measurement age');
 listeners.locations({a:peer(0.001,0,{measuredAt:null})});
-ok(read().includes('GPS fix age unknown'),'legacy receipt distinguished');
-advanceTime(31000);tick();ok(!read().includes('yd')&&read().includes('fresh fix'),'stale viewer suppresses guidance');
+ok(read().includes('updated 0s ago')&&!read().includes('GPS'),'legacy receipt in plain words');
+advanceTime(31000);tick();ok(!read().includes('yd')&&read().includes('fresh location'),'stale viewer suppresses guidance');
 fixAt(0,0);online(false);listeners.locations({a:peer(0.001,0)});
-ok(read().includes('Last known fix 7s ago'),'disconnect marks last known');
-online(true);advanceTime(121000);tick();ok(!$('hunterDetails').hidden&&read().includes('Last known fix 2m ago')&&markers.get('a').getElement().querySelector('.hunter-dot.last'),'quiet hunter stays as faded last-known spot');
+ok(read().includes('last seen 7s ago'),'disconnect marks last known');
+online(true);advanceTime(121000);tick();ok(!$('hunterDetails').hidden&&read().includes('last seen 2m ago')&&markers.get('a').getElement().querySelector('.hunter-dot.last'),'quiet hunter stays as faded last-known spot');
 advanceTime(6*3600000);tick();ok($('hunterDetails').hidden&&!running&&!markers.has('a'),'expiry after 6 hours clears tracking and selection');
 listeners.locations({a:peer(0.001,0)});
 markers.get('a').getTooltip().getElement().dispatchEvent(new MouseEvent('click',{bubbles:true}));
@@ -224,14 +224,14 @@ sample(now+50000);await flush();ok(records.length===1,'invalid future fix ignore
 sample();await flush();ok(records.length===2,'new fix published');
 advanceTime(5000);sample();await flush();ok(records.length===2,'throttle');
 advanceTime(5000);tick();await flush();ok(records.length===3,'newest fix published after throttle');
-listeners.locations({peer:{name:'Peer',lat:0,lng:0,accuracy:10,measuredAt:now+90000-35000,updatedAt:now+90000}});ok($('friends').textContent.includes('Sharing · fix 35s ago · ±33 ft'),'stale sample with fresh receipt');$('friends').firstChild.click();ok(map.getZoom()===16,'peer focus');
-listeners.locations({peer:{name:'Legacy',lat:0,lng:0,updatedAt:now+90000}});ok($('friends').textContent.includes('Received 0s ago')&&!markers.get('peer').getElement().querySelector('.hunter-dot.live'),'legacy display');
+listeners.locations({peer:{name:'Peer',lat:0,lng:0,accuracy:10,measuredAt:now+90000-35000,updatedAt:now+90000}});ok($('friends').textContent.includes('updated 35s ago')&&!$('friends').textContent.includes('±'),'stale sample with fresh receipt, no ± jargon');$('friends').firstChild.click();ok(map.getZoom()===16,'peer focus');
+listeners.locations({peer:{name:'Legacy',lat:0,lng:0,updatedAt:now+90000}});ok($('friends').textContent.includes('updated 0s ago')&&!markers.get('peer').getElement().querySelector('.hunter-dot.live'),'legacy display');
 online(false);advanceTime(15000);sample();await flush();ok(records.length===3,'offline pause');
 online(true);await flush();ok(records.length===4&&$('status').textContent.includes('Sharing live'),'reconnect fresh fix');
-advanceTime(35000);tick();await flush();ok(records.length===5&&records[4].measuredAt===records[3].measuredAt&&$('status').textContent.includes('stale'),'stationary heartbeat re-sends last fix with its true age');
+advanceTime(35000);tick();await flush();ok(records.length===5&&records[4].measuredAt===records[3].measuredAt&&$('status').textContent.includes('no new GPS reading'),'stationary heartbeat re-sends last fix with its true age');
 ok(polls.length>0&&polls.at(-1).enableHighAccuracy&&polls.at(-1).maximumAge===0,'quiet GPS asks for a fresh fix');
 advanceTime(6*3600000);tick();ok(markers.size===0,'expired peer hidden after 6 hours');
-held=true;const obsolete=gps;$('share').click();await flush();ok(!running&&!fix&&$('status').textContent.includes('pending'),'stop immediate');$('share').click();obsolete({coords:{latitude:0,longitude:0,accuracy:10},timestamp:now});ok(!fix,'obsolete callback ignored');sample();await flush();held=false;delayDelete();await flush();
+held=true;const obsolete=gps;$('share').click();await flush();ok(!running&&!fix&&$('status').textContent.includes('Stopping'),'stop immediate');$('share').click();obsolete({coords:{latitude:0,longitude:0,accuracy:10},timestamp:now});ok(!fix,'obsolete callback ignored');sample();await flush();held=false;delayDelete();await flush();
 ok(sharing&&$('status').textContent.includes('Sharing live'),'rapid restart');
 advanceTime(11000);lagWrite=true;sample();await flush();online(false);$('logout').click();await flush();ok(!joined&&!sharing&&!running&&$('app').hidden,'offline leave immediate');ok(!storage.get()&&!unsubscribe&&markers.size===0,'local session cleared');ok(pendingLeave==='synthetic'&&$('enter').disabled,'pending leave blocks restore');
 deferredWrite();lagWrite=false;await flush();ok(!sharing&&!running,'late write acknowledgement after leave');
@@ -283,18 +283,18 @@ $('share').click();sample();await flush();
 ok(sharing&&records.length>0&&localStorage.getItem('huntlinkSharing')?.includes('synthetic'),'sharing intent remembered');
 ok(wakeRequests===wakeBase+1,'screen kept on while sharing');
 ok(!$('statusDetail'),'no GPS detail line under the status');
-ok($('statusBar').className==='tone-live','status bar shows live');
+ok($('statusBar').classList.contains('tone-live'),'status bar shows live');
 const sent=records.length;
 gpsError({code:3,message:'Timeout expired'});await flush();
-ok(sharing&&running&&$('status').textContent.includes('Weak GPS')&&$('statusBar').className==='tone-weak','GPS timeout keeps sharing and shows weak GPS');
+ok(sharing&&running&&$('status').textContent.includes('Weak GPS')&&$('statusBar').classList.contains('tone-weak'),'GPS timeout keeps sharing and shows weak GPS');
 advanceTime(61000);const pollsBefore=polls.length;gpsError({code:2,message:'Unavailable'});
 ok(sharing&&polls.length===pollsBefore+1&&polls.at(-1).enableHighAccuracy===false,'long GPS outage tries one standard-accuracy fix');
 pollOk({coords:{latitude:0.001,longitude:0.002,accuracy:900},timestamp:now});await flush();
-ok(records.length===sent+1&&records.at(-1).accuracy===900&&$('statusBar').className==='tone-live','fallback fix is shared with its accuracy');
+ok(records.length===sent+1&&records.at(-1).accuracy===900&&$('statusBar').classList.contains('tone-live'),'fallback fix is shared with its accuracy');
 sample();await flush();ok(fix.accuracy===12,'precise fix replaces coarse fix');
 pollOk({coords:{latitude:0.5,longitude:0.5,accuracy:1500},timestamp:now+1000});ok(fix.accuracy===12,'coarse fix never replaces a recent precise fix');
-online(false);ok($('statusBar').className==='tone-offline'&&$('connection').textContent==='Offline'&&$('status').textContent.includes('Offline'),'offline shown in one status bar');
-online(true);await flush();ok($('connection').textContent==='Online'&&!$('status').textContent.includes('Offline'),'reconnect clears offline message');
+online(false);ok($('statusBar').classList.contains('tone-offline')&&$('connection').textContent==='Offline'&&$('status').textContent.includes('Offline'),'offline shown in one status bar');
+online(true);await flush();ok($('connection').hidden&&!$('status').textContent.includes('Offline'),'reconnect clears offline message and hides the pill (no Online pill)');
 const mk=(n,ageMs,extra={})=>({name:n,lat:0.002,lng:0,accuracy:5,measuredAt:now+90000-ageMs,updatedAt:now+90000-ageMs,...extra});
 listeners.locations({x1:mk('Sam Hill',3000),x2:mk('Sam Hill',4000),x3:mk('Jo',2*3600000)});
 const dots=['x1','x2','x3'].map(id=>markers.get(id).getElement().querySelector('.hunter-dot'));
@@ -303,7 +303,7 @@ ok(new Set(['x1','x2','x3'].map(id=>dots[['x1','x2','x3'].indexOf(id)].style.bac
 const labels=[...$('friends').querySelectorAll('button')].map(b=>b.textContent);
 ok(labels[0].includes('Sam Hill (x1)')&&labels[1].includes('Sam Hill (x2)'),'duplicate names disambiguated');
 ok(/yd (N|NW)/.test(labels[0]),'distance and direction in list '+labels[0]);
-ok(labels[2].includes('Last seen 2h ago')&&dots[2].classList.contains('last'),'last-known spot from hours ago stays faded');
+ok(labels[2].includes('last seen 2h ago')&&dots[2].classList.contains('last'),'last-known spot from hours ago stays faded');
 ok(markers.get('x1').getTooltip().getContent().textContent==='Sam Hill (x1) · 3s','short map labels');
 if($('friends').hidden)$('huntersTool').click();const focused=$('friends').querySelector('[data-id="x2"]');focused.focus();ok(document.activeElement===focused,'hunter button focusable');
 advanceTime(5000);listeners.locations({x1:mk('Sam Hill',1000),x2:mk('Sam Hill',2000),x3:mk('Jo',2*3600000)});tick();
@@ -336,7 +336,7 @@ $('logout').click();await flush();ok(!localStorage.getItem('huntlinkLastKnown')&
  await join('test-only');
  $('locate').click();gpsError({code:1,message:'denied'});await flush();
  const desktopHelp=$('status').textContent;
- ok(!running&&desktopHelp.includes('Location is off for HuntLinq')&&desktopHelp.includes('Safari Websites')&&desktopHelp.includes('Android')&&desktopHelp.includes('tap My location again'),'denied location explains iPhone and Android steps: '+desktopHelp);
+ ok(!running&&desktopHelp.includes('Location is off')&&!desktopHelp.includes('Safari Websites')&&!desktopHelp.includes('Android')&&desktopHelp.includes('browser settings')&&desktopHelp.includes('tap My location again'),'denied location on a computer gives one short step, not iPhone and Android steps: '+desktopHelp);
  Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'});
  $('locate').click();gpsError({code:1,message:'denied'});await flush();
  ok($('status').textContent.includes('On iPhone:')&&$('status').textContent.includes('While Using the App')&&!$('status').textContent.includes('On Android:'),'iPhone sees iPhone steps only');
@@ -352,5 +352,118 @@ $('logout').click();await flush();ok(!localStorage.getItem('huntlinkLastKnown')&
  ok(running&&gps!==beforeReturn,'returning to the page restarts a stalled My location watch');
  const fresh=gps;sample();visibility(true);visibility(false);await flush();
  ok(gps===fresh,'returning with a fresh fix keeps the watch');
+}
+// UX must-fixes (review of Dec 10): see the whole party, a plain next step for joiners, no visible password,
+// no silent resume after reopening, plain words and fewer extras.
+{
+ $('logout').click();await flush();local.clear('huntlinkSharing');
+ await join('test-only');
+ const btn=$('everyoneTool');
+ ok(btn&&map.getContainer().contains(btn)&&btn.offsetHeight>=44&&btn.textContent.includes('Everyone'),'an Everyone button is always on the map, 44 px or taller');
+ listeners.locations({});btn.click();
+ ok($('status').textContent.includes('Nobody else is sharing'),'Everyone with nobody else sharing says so in plain words');
+ $('locate').click();sample();await flush();
+ const far=(n,lat,lng)=>({name:n,lat,lng,accuracy:8,measuredAt:now+90000-2000,updatedAt:now+90000});
+ listeners.locations({f1:far('Far One',0.05,0.05)});await flush();
+ ok(map.getBounds().contains([0.05,0.05])&&map.getBounds().contains([0.001,0.002]),'when another hunter shows up, the map zooms out once to show the whole party');
+ map.setView([0.2,0.2],15,{animate:false});map.getContainer().dispatchEvent(new Event('pointerdown'));
+ listeners.locations({f1:far('Far One',0.05,0.05),f2:far('Far Two',-0.05,0.05)});tick();await flush();
+ ok(map.getCenter().distanceTo([0.2,0.2])<1,'after the hunter moves the map, a new hunter showing up does not pull the map away');
+ btn.click();await waitReal(700);
+ ok(map.getBounds().contains([0.05,0.05])&&map.getBounds().contains([-0.05,0.05])&&map.getBounds().contains([0.001,0.002]),'Everyone shows the whole party');
+ map.setView([0.2,0.2],15,{animate:false});map.getContainer().dispatchEvent(new Event('pointerdown'));
+ $('share').click();sample();await flush();tick();await flush();
+ ok(sharing&&map.getBounds().contains([0.05,0.05])&&map.getBounds().contains([-0.05,0.05]),'starting to share zooms to the whole party once');
+ ok(!$('friends').textContent.includes('±')&&!$('friends').textContent.includes('GPS fix')&&/Far One · [\d,]+ yd (N|NE|E|SE|S|SW|W|NW) · updated/.test($('friends').textContent),'hunter lines read name, distance, direction, then how old: '+$('friends').textContent);
+ ok($('status').textContent.startsWith('Sharing live')&&$('status').textContent.length<30&&!$('status').textContent.includes('accuracy'),'sharing status is a few plain words: '+$('status').textContent);
+ $('share').click();await flush();listeners.locations({});
+
+ // Reopen with sharing left on: ask first, send nothing until the hunter picks.
+ $('logout').click();await flush();
+ local.clear('huntlinkPendingStop');local.set('huntlinkSharing',{uid:'synthetic',g:null,at:now,until:0});
+ const sentBefore=records.length;
+ await join('test-only');
+ ok(!sharing&&!$('resumeCard').hidden&&$('resumeText').textContent.includes("You're still sharing your location with")&&$('resumeKeep').textContent==='Keep sharing'&&$('resumeStop').textContent==='Stop','reopening after sharing asks Keep sharing or Stop instead of resuming by itself');
+ sample();tick();await flush();advanceTime(11000);tick();await flush();
+ ok(records.length===sentBefore&&$('share').textContent.includes('Start sharing')&&$('status').textContent.includes('paused'),'nothing is sent until the hunter picks');
+ $('resumeKeep').click();await flush();
+ sample(now-1000);await flush();ok(records.length===sentBefore,'Keep sharing never sends a location from before the choice');
+ sample();await flush();
+ ok(sharing&&$('resumeCard').hidden&&records.length===sentBefore+1,'Keep sharing resumes with a fresh location');
+ $('logout').click();await flush();
+ local.clear('huntlinkPendingStop');local.set('huntlinkSharing',{uid:'synthetic',g:null,at:now,until:0});
+ await join('test-only');const rem=removals.length;
+ $('resumeStop').click();await flush();
+ ok(!sharing&&$('resumeCard').hidden&&!localStorage.getItem('huntlinkSharing')&&removals.slice(rem).includes('locations/synthetic'),'Stop removes the shared spot and forgets that sharing was on');
+
+ // The password is never on show, and extras are folded away.
+ ok(!$('copyPass')&&!$('copyPass2'),'no Copy password buttons');
+ ok($('createdOther').tagName==='DETAILS'&&!$('createdOther').open&&$('createdOther').contains($('createdPass'))&&$('createdOther').querySelector('summary').textContent==='Other ways to invite'&&!$('created').querySelector(':scope .card > .groupPass'),'after starting a group the password is folded under Other ways to invite');
+ ok($('passBox').tagName==='DETAILS'&&$('passBox').contains($('groupPass'))&&$('passBox').querySelector('summary').textContent==='Other ways to invite','the Group panel folds the password the same way');
+ ok($('moreTools').tagName==='DETAILS'&&!$('moreTools').open&&['askTool','offlineTool','shareFor','keepAwake'].every(id=>$('moreTools').contains($(id)))&&['logout','publicLandTool','helpTool'].every(id=>!$('moreTools').contains($(id))&&$('morePanel').contains($(id))),'More shows everyday items; Hunt Assistant, offline maps, auto-stop and keep-screen-on are folded under More tools');
+ ok($('leaderTools').tagName==='DETAILS'&&$('leaderTools').querySelector('summary').textContent==='Manage group','leftover leader settings are folded under Manage group');
+ if($('friends').hidden)$('huntersTool').click();
+ const bg=id=>getComputedStyle($(id)).backgroundColor;
+ ok(!sharing&&$('huntersTool').getAttribute('aria-expanded')==='true'&&bg('huntersTool')!==bg('share'),'an open panel button is outlined, not filled like Start sharing ('+bg('huntersTool')+' vs '+bg('share')+')');
+ ok($('layersTool').textContent.trim().startsWith('Show '),'the map button says which map a tap shows');
+ const savedMode=mode;mode='group';groupInfo={invite:'AAAAA-BBBBB-CCCCC-DDDDD',name:'Test group',code:'',codeExp:0};renderInvite();
+ ok($('groupPass').querySelectorAll('span').length===4&&getComputedStyle($('groupPass')).whiteSpace!=='nowrap'&&!$('passBox').hidden&&!$('passBox').open,'the group password wraps at the dashes and starts folded');
+ mode=savedMode;groupInfo=null;
+
+ // A bad invite: only the message and two ways out. A good one says what HuntLinq is.
+ $('logout').click();await flush();
+ await showJoin('AAAAAAAAAAAAAAAAAAAAAAAA');
+ const vis=el=>!!el.offsetParent;
+ ok(!$('join').hidden&&$('joinTitle').textContent==='This invite no longer works'&&!vis($('joinName'))&&!vis($('joinGo'))&&!vis($('joinAbout'))&&vis($('joinTypeInstead'))&&$('joinBack').textContent==='Go to map'&&vis($('joinBack')),'a bad invite shows only the message, Type the password instead and Go to map');
+ badInvite(false);
+ ok(vis($('joinName'))&&vis($('joinAbout'))&&$('joinAbout').textContent.includes('HuntLinq shows your hunting party on a map')&&$('joinBack').textContent==='Not now','a good invite says in one line what HuntLinq is');
+ // New joiner: one card that says what to do next.
+ joinInvite={key:'AAAAA-BBBBB-CCCCC-DDDDD',g:'G1',name:"Tester's group",by:'Tester'};$('joinName').value='Joiner';
+ $('joinForm').dispatchEvent(new Event('submit',{cancelable:true}));await waitReal(100);await flush();
+ ok(mode==='group'&&!$('app').hidden&&!$('joinedCard').hidden&&$('joinedCard').textContent.includes("You're in. Tap Start sharing so your group can see you."),'a new joiner gets one card saying to tap Start sharing');
+ ok($('connection').hidden,'no Online pill');
+ $('joinedShare').click();await flush();
+ ok(sharing&&$('joinedCard').hidden,'the card\'s Start sharing button starts sharing and the card goes away');
+ $('share').click();await flush();closeGroup();local.clear('huntlinkGroup');local.clear('huntlinkGroups');
+}
+// Slim notices (TJ, Dec 10): small pills on the map edge, one at a time, each with a 44 px ×, remembered dismissals.
+{
+ $('logout').click();await flush();local.clear('huntlinkSharing');local.clear('huntlinkPendingStop');local.clear('huntlinkTipSeen');
+ await join('test-only');await waitReal(200);
+ const onMap=el=>map.getContainer().parentElement.contains(el)&&!$('panel').contains(el);
+ const vis=el=>!!el&&el.offsetParent!==null;
+ const visibleNotes=()=>[...$('mapNotes').children].filter(vis).map(e=>e.id);
+ ok(['statusBar','notice','remind','resumeCard','joinedCard','hunterDetails','landNotice'].every(id=>onMap($(id))),'status and notices sit on the map, not in a panel under it');
+ ok($('panel').offsetHeight===0,'with no panel open, nothing under the map takes room');
+ const big=id=>{const c=getComputedStyle($(id));return parseFloat(c.width)>=44&&parseFloat(c.height)>=44;};
+ ok(['dismissStatus','dismissNotice','dismissRemind'].every(big),'each notice has a 44 px × to dismiss');
+ statusDismissed.clear();status('Sharing off');await waitReal(50);
+ ok(vis($('statusBar'))&&$('statusBar').offsetHeight<=64,'a plain status is one small pill on the map ('+$('statusBar').offsetHeight+' px)');
+ $('dismissStatus').click();await waitReal(50);
+ ok(!vis($('statusBar')),'× dismisses the status pill');
+ status('Sharing off');await waitReal(50);
+ ok(!vis($('statusBar')),'the same status stays dismissed');
+ status('Sharing live');await waitReal(50);
+ ok(vis($('statusBar')),'a new status shows again');
+ // The keep-open tip: once, then never again.
+ $('share').click();sample();await flush();await waitReal(50);
+ ok(sharing&&vis($('notice'))&&$('notice').textContent.includes('Keep app open while sharing')&&visibleNotes().length===1,'the first time sharing starts, one small "Keep app open while sharing" tip, alone ('+visibleNotes()+')');
+ $('dismissNotice').click();await waitReal(50);
+ ok(!vis($('notice'))&&local.get('huntlinkTipSeen'),'× dismisses the tip and remembers it');
+ $('share').click();await flush();$('share').click();sample();await flush();await waitReal(50);
+ ok(sharing&&!vis($('notice')),'sharing again does not bring the tip back');
+ // After the app was hidden while sharing, a tiny reminder, but only then.
+ visibility(true);hide();visibility(false);show();await flush();await waitReal(50);
+ ok(vis($('remind'))&&$('remind').textContent.includes('Updates paused · keep app open')&&visibleNotes().length===1,'coming back after the app was hidden shows one tiny "Updates paused" reminder');
+ $('dismissRemind').click();await waitReal(50);
+ ok(!vis($('remind')),'× dismisses the reminder');
+ $('share').click();await flush();
+ // Reopen card: compact, alone.
+ $('logout').click();await flush();local.clear('huntlinkPendingStop');
+ local.set('huntlinkSharing',{uid:'synthetic',g:null,at:now,until:0});
+ await join('test-only');await waitReal(200);
+ ok(!$('resumeCard').hidden&&visibleNotes().join()==='resumeCard'&&$('resumeCard').offsetHeight<=130,'on reopen the Keep sharing / Stop card is compact and the only notice ('+visibleNotes()+', '+$('resumeCard').offsetHeight+' px)');
+ $('resumeStop').click();await flush();
+ $('logout').click();await flush();
 }
 document.title='PASS '+innerWidth+'x'+innerHeight+' map '+size.x+'x'+size.y+' '+answers.length+' checks';document.body.textContent=document.title;

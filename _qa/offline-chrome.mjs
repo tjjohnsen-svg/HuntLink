@@ -165,6 +165,9 @@ try {
  await until("askSheet.textContent.includes('How far to Truck?')");
  await js("[...askSheet.querySelectorAll('button')].find(b=>b.textContent==='How far to Truck?').click();true");
  await until("askSheet.textContent.includes('Truck is')&&askSheet.textContent.includes('straight-line')");
+ // Leaflet ignores a drag that starts during a zoom animation; wait for any zoom to finish first.
+ await js("window.zoomSettled=false;if(testMap._animatingZoom)testMap.once('zoomend',()=>{window.zoomSettled=true});else window.zoomSettled=true;true");
+ await until("window.zoomSettled&&!testMap._animatingZoom&&!testMap.getPane('mapPane').classList.contains('leaflet-zoom-anim')");
  const drag=await js("(()=>{const r=testMap.getContainer().getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+60}})()");
  const camera=await js("testMap.getCenter().toString()");
  await call('Input.dispatchMouseEvent',{type:'mousePressed',...drag,button:'left',clickCount:1});

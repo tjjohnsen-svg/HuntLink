@@ -82,7 +82,7 @@
 }
 
 #map { isolation: isolate; }
-#map .leaflet-bottom { bottom: var(--question-clearance, 0px); }
+#map .leaflet-bottom { bottom: calc(var(--question-clearance, 0px) + var(--notes-clearance, 0px)); }
 @media (max-width: 390px) {
   #askSheet { padding-inline: 6px; }
   #askSheet input { padding-inline: 4px; }

@@ -53,6 +53,37 @@
 #moreTools{grid-column:1/-1}#moreTools summary{cursor:pointer;color:#daf5d9;font-size:15px;font-weight:650;padding:10px 4px;min-height:44px;display:flex;align-items:center}#moreTools .moreGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}#moreTools #sharingOptions{grid-column:1/-1}
 :is(.otherWays,#moreTools,#leaderTools)>summary::before{content:'\25B8';margin-right:8px;font-size:13px}:is(.otherWays,#moreTools,#leaderTools)[open]>summary::before{content:'\25BE'}
 #leaderTools summary{cursor:pointer;font-weight:650;font-size:15px;padding:8px 0;min-height:44px;display:flex;align-items:center}#groupPanel:has(#leaderTools:not([open])) #memberList button{display:none}
+
+/* Notices sit on the map's bottom edge as small pills or compact cards: one at a time, each with a 44 px × to dismiss. */
+#mapNotes{grid-area:map;position:absolute;left:6px;right:6px;bottom:24px;z-index:550;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#mapNotes>*{pointer-events:auto;max-width:100%}
+#mapNotes:not(:has(>*:not([hidden]))){display:none}
+#askSheet:not([hidden])~#mapNotes{display:none}
+.notePill{display:flex;align-items:center;gap:2px;max-width:100%;min-height:36px;padding:0 0 0 12px;border-radius:18px;background:#1d2f25ee;color:#f1f6ec;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 1px 5px #0007}
+.notePill p{margin:0}
+.noteHidden{display:none!important}
+.noteX{flex:none;width:44px;height:44px;min-width:44px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font:400 24px/1 system-ui,sans-serif;display:grid;place-items:center}
+#mapNotes .statusLine{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0}
+#mapNotes #status{font-size:13px;font-weight:600;line-height:1.3;color:inherit;overflow-wrap:anywhere}
+#statusBar{border:0;border-left:0;padding-left:10px}
+#statusBar::before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:#8fa596}
+#statusBar.tone-live::before{background:#5fd38a}#statusBar.tone-weak::before{background:#ffc94d}#statusBar.tone-offline::before{background:#ff8a7a}
+#statusBar.tone-live,#statusBar.tone-weak,#statusBar.tone-offline,#statusBar.tone-off{background:#1d2f25ee}
+#statusBar.tone-offline{background:#4d2621ee}
+#mapNotes .mapCard{width:min(100%,340px);padding:8px 8px 8px 12px;gap:6px;border-width:1px;background:#263c30f2;box-shadow:0 2px 8px #0008}
+#mapNotes .mapCard p{font-size:14px;font-weight:600}
+#mapNotes .mapCard .buttons button{min-height:44px;padding:8px 10px;font-size:15px}
+#mapNotes #hunterDetails{width:min(100%,360px);font-size:13px;box-shadow:0 1px 5px #0007;padding:2px 2px 2px 10px}
+#mapNotes #hunterDetails #closeDetails{width:44px;height:44px;padding:0;border-radius:50%;background:transparent;color:#fff;font-size:24px}
+#mapNotes #landPill{padding:0 0 0 8px;border-radius:12px}#mapNotes #landNotice{background:transparent;padding:2px 0;font-size:12px;min-width:0}#mapNotes #landNotice .land-legend{margin:0;padding:2px 6px;gap:2px 8px;font-size:12px}
+#mapNotes #demoBar{padding:2px 2px 2px 12px;border-radius:18px;font-size:13px}
+#app > #panel:not(:has(> :not([hidden]))){display:none}
+.notePill.statusHelp{border-radius:12px;align-items:flex-start;padding:6px 0 6px 10px}
+.statusHelp .statusLine{align-items:flex-start}
+.statusHelp #status{padding-top:9px}
+#map .leaflet-bottom{bottom:calc(var(--question-clearance, 0px) + var(--notes-clearance, 0px))}
+#mapNotes{bottom:26px}
+#mapNotes>*{max-width:min(100%,420px)}
 </style>
 <link rel="stylesheet" href="./map-nav.css">
 </head>
@@ -89,10 +120,18 @@ if(s)document.getElementById(s).hidden=false;})();
   <button id="moreTool" aria-controls="morePanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></button>
 </nav>
 <div id="map" role="region" aria-label="Group map. Use the Hunters list for each hunter's distance and direction."></div>
-<div id="panel">
+<div id="mapNotes">
 <div id="demoBar" role="note" hidden><span>Demo · made-up hunters. Nothing is shared or saved.</span><button id="exitDemo" type="button">Exit demo</button></div>
-<div id="statusBar" class="tone-off"><div class="statusLine"><span id="connection" class="pill">Connecting…</span><span id="status" role="status">GPS not started. Sharing off.</span></div></div>
-<div id="resumeCard" class="mapCard" role="alertdialog" aria-labelledby="resumeText" hidden><p id="resumeText"></p><div class="buttons"><button id="resumeKeep" class="primary" type="button">Keep sharing</button><button id="resumeStop" class="danger" type="button">Stop</button></div></div><div id="joinedCard" class="mapCard" role="note" hidden><p>You're in. Tap Start sharing so your group can see you.</p><div class="buttons"><button id="joinedShare" class="primary" type="button">Start sharing</button><button id="joinedClose" type="button">Not now</button></div></div><div id="layerOptions" hidden></div>
+<div id="resumeCard" class="mapCard" role="alertdialog" aria-labelledby="resumeText" hidden><p id="resumeText"></p><div class="buttons"><button id="resumeKeep" class="primary" type="button">Keep sharing</button><button id="resumeStop" class="danger" type="button">Stop</button></div></div><div id="joinedCard" class="mapCard" role="note" hidden><p>You're in. Tap Start sharing so your group can see you.</p><div class="buttons"><button id="joinedShare" class="primary" type="button">Start sharing</button><button id="joinedClose" type="button">Not now</button></div></div>
+<div id="hunterDetails" hidden><span id="hunterReading" role="status"></span><button id="closeDetails" aria-label="Close hunter details">×</button></div>
+<div id="landPill" class="notePill landPill" hidden><div id="landNotice" role="status" hidden></div><button id="dismissLand" class="noteX" type="button" aria-label="Hide public land key">×</button></div>
+<div id="notice" class="notePill" hidden><p>Keep app open while sharing</p><button id="dismissNotice" class="noteX" type="button" aria-label="Dismiss tip">×</button></div>
+<div id="remind" class="notePill" role="status" hidden><span>Updates paused · keep app open</span><button id="dismissRemind" class="noteX" type="button" aria-label="Dismiss reminder">×</button></div>
+<div id="statusBar" class="notePill tone-off"><div class="statusLine"><span id="connection" class="pill">Connecting…</span><span id="status" role="status">Sharing off</span><button id="dismissStatus" class="noteX" type="button" aria-label="Dismiss status">×</button></div></div>
+
+</div>
+<div id="panel">
+<div id="layerOptions" hidden></div>
 <div id="morePanel" hidden>
   <button id="publicLandTool" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 8-3 10 3-2 13-9 2-7-5zM11 3l-1 18m1-10 9 3"/></svg><span>Public land</span></button>
   <a id="helpTool" href="./help.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5V14m0 3v.01"/></svg><span>Help</span></a>
@@ -104,9 +143,9 @@ if(s)document.getElementById(s).hidden=false;})();
 
 <div id="groupPanel" hidden><h2 id="inviteHeading">Invite your group</h2><p id="inviteHint"></p><div class="buttons"><button id="shareInvite" class="primary" type="button">Text the invite</button></div><details id="passBox" class="otherWays" hidden><summary>Other ways to invite</summary><p class="hint">Someone can't get a text? Read them this group password. They tap Join a group and type it.</p><output id="groupPass" class="groupPass"></output></details><div id="inviteExtras" hidden><div id="qr" role="img" aria-label="QR code for the invite link"></div><div id="inviteCode"></div><button id="copyCode" type="button">Copy code</button><button id="newCode" type="button">New code</button><input id="inviteLink" readonly aria-label="Invite link"></div><p id="inviteStatus" role="status"></p><div id="pendingBox" hidden><h2>Waiting to join</h2><ul id="pendingList"></ul></div><h2>Members</h2><ul id="memberList"></ul><details id="leaderTools" hidden><summary>Manage group</summary><label class="check" id="lockOption" hidden><input type="checkbox" id="lockToggle"> Ask for the lock password each time HuntLinq opens (turn off to remove it)</label><div id="lockSetup" hidden><input id="lockPass" type="password" autocomplete="new-password" minlength="4" maxlength="100" placeholder="Lock password (4 or more characters)" aria-label="Lock password"><button id="lockSave" type="button">Save password</button></div><button id="resetInvite" class="danger" type="button">Reset password and link</button><p class="hint">Reset stops the old password and link. People already in the group stay.</p><p id="leaderStatus" role="status"></p></details></div>
 <div id="hunterList" hidden><div id="whoSees" role="note"><b>Who can see you</b><p id="whoSeesText"></p></div><div id="friends"></div><button id="fitAll" type="button">Show everyone on the map</button></div>
-<div id="hunterDetails" hidden><span id="hunterReading" role="status"></span><button id="closeDetails" aria-label="Close hunter details">Close</button></div><div id="landNotice" role="status" hidden></div>
 
-<div id="notice" hidden><p>Keep HuntLinq open while you share. Locking the phone or switching apps pauses updates.</p><button id="dismissNotice" type="button">Got it</button></div>
+
+
 </div></section>
 <script type="module">
 import { setupQuestions, compassDirection, cachedPeople } from './assistant.js';
@@ -187,7 +226,7 @@ everyoneControl.addTo(map);
 function partyPoints(){const pts=[...markers.values()].map(m=>m.getLatLng());if(ownMarker)pts.push(ownMarker.getLatLng());return pts;}
 function showEveryone(manual){
  const pts=partyPoints();
- if(manual&&!markers.size)status(sharing?'Nobody else is sharing right now. They show up here when they tap Start sharing.':'Nobody else is sharing right now. Tap Start sharing so your group can see you.');
+ if(manual&&!markers.size)status('Nobody else is sharing yet');
  if(!pts.length)return false;
  // Automatic fits jump without animation, so a tap that follows right after is never swallowed by a running zoom.
  const opts={animate:!!manual};
@@ -211,10 +250,9 @@ let gpsWanted=false, gpsDenied=false, lastGPSReturn=0;
 function locationHelp(button){
  const ua=navigator.userAgent;
  const apple=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
- const again=' Then tap '+button+' again.';
- if(apple)return 'Location is off for HuntLinq. On iPhone: Settings > Privacy & Security > Location Services: turn it on, tap Safari Websites, choose While Using the App and turn on Precise Location.'+again+' If iPhone asks, choose Allow While Using App instead of Allow Once.';
- if(/Android/.test(ua))return 'Location is off for HuntLinq. On Android: turn on Location in Settings, then in Chrome tap the icon left of the address > Permissions > Location > Allow.'+again;
- return 'Location is off for HuntLinq. Allow location for this site in your browser settings.'+again;
+ if(apple)return 'Location is off. On iPhone: Settings > Privacy & Security > Location Services, tap Safari Websites, choose While Using the App. Then tap '+button+' again.';
+ if(/Android/.test(ua))return 'Location is off. On Android: turn on Location, then in Chrome tap the icon left of the address > Permissions > Location > Allow. Then tap '+button+' again.';
+ return 'Location is off. Allow location for this site in your browser settings, then tap '+button+' again.';
 }
 let lastFixSent=null, watchGeneration=0, pendingLeave=null, finishingLeave=false;
 let haveSnapshot=false, shareUntil=0;
@@ -233,14 +271,49 @@ function ago(ms){
  const h=Math.floor(m/60); return h+'h'+(m%60?' '+(m%60)+'m':'');
 }
 // Single status bar: one message plus a colored tone and the connection pill.
-function status(s){$('status').textContent=s;paintStatus();}
+function status(s){$('status').textContent=s;paintStatus();syncNotes();}
 function paintStatus(){
  let tone='off';
  if(!connected)tone='offline';
  else if(sharing&&!sharingPaused){tone=fix&&!gpsWeak&&Date.now()-fix.time<=LIVE?'live':'weak';}
- $('statusBar').className='tone-'+tone;
+ for(const t of ['off','live','weak','offline'])$('statusBar').classList.toggle('tone-'+t,t===tone);
  $('shareUntilNote').textContent=sharing&&shareUntil?'Stops at '+new Date(shareUntil).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 }
+// Notices on the map: only one at a time, most important first, and never one the hunter already dismissed.
+const statusDismissed=new Set();
+let remindShown=false;
+let landOff='';  // the public-land key the hunter closed with ×, until its words change
+function landWords(){return $('landNotice').hidden?'':$('landNotice').textContent.trim();}
+function syncNotes(){
+ const notes=$('mapNotes'); if(!notes)return;  // the page is being left
+ const up=el=>!!el&&!el.hidden&&notes.parentElement&&!notes.parentElement.hidden;
+ const card=up($('resumeCard'))||up($('joinedCard'));
+ const tip=up($('notice'));
+ const remind=remindShown&&!card&&!tip;
+ $('remind').hidden=!remind;
+ const text=$('status').textContent;
+ const help=text.startsWith('Location is off');
+ $('statusBar').classList.toggle('statusHelp',help);
+ const statusOK=!!text&&!statusDismissed.has(text);
+ // Location-blocked steps matter more than the tips, but never sit under a card.
+ const helpUp=help&&statusOK&&!card;
+ const lw=landWords();
+ // Public-land key: a slim pill with its own ×, lowest priority.
+ const landUp=!!lw&&lw!==landOff&&!card&&!helpUp&&!tip&&!remind&&!up($('hunterDetails'))&&!up($('demoBar'))&&!statusOK;
+ $('landPill').hidden=!landUp;
+ const pick=card?'card':helpUp?'help':tip?'tip':remind?'remind':up($('hunterDetails'))?'hunterDetails':up($('demoBar'))?'demoBar':statusOK?'status':landUp?'land':null;
+ $('statusBar').hidden=!(pick==='help'||pick==='status');
+ $('notice').classList.toggle('noteHidden',pick!=='tip');
+ $('remind').classList.toggle('noteHidden',pick!=='remind');
+ for(const id of ['hunterDetails','demoBar'])$(id).classList.toggle('noteHidden',pick!==id);
+}
+$('dismissLand').onclick=()=>{landOff=landWords();syncNotes();};
+new MutationObserver(syncNotes).observe($('landNotice'),{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+// Keep the Everyone button and map credits above the notices at the bottom of the map.
+new ResizeObserver(()=>{const n=$('mapNotes');if(n)map.getContainer().style.setProperty('--notes-clearance',(n.offsetHeight?n.offsetHeight+8:0)+'px');}).observe($('mapNotes'));
+$('dismissStatus').onclick=()=>{statusDismissed.add($('status').textContent);syncNotes();};
+$('dismissRemind').onclick=()=>{remindShown=false;syncNotes();};
+for(const el of ['resumeCard','joinedCard','notice','landNotice','hunterDetails','demoBar'].map($).filter(Boolean))new MutationObserver(syncNotes).observe(el,{attributes:true,attributeFilter:['hidden','class']});
 function connection(){ $('connection').textContent=connected?'Online':'Offline'; $('connection').className='pill '+(connected?'on':'off'); $('connection').hidden=connected; paintStatus(); }
 function updateSharing(){ $('sharingOptions').hidden=!sharing; $('share').querySelector('span').textContent=sharing?'Stop sharing':'Start sharing'; $('share').className=sharing?'danger':'primary'; $('share').disabled=busy; $('share').setAttribute('aria-pressed',String(sharing)); }
 function safeText(s){const e=document.createElement('span'); e.textContent=s; return e;}
@@ -277,7 +350,7 @@ const questions=setupQuestions({
   if(questionGPS){
    questionGPS=false;
    if(selectedHunter!==null) detailOnlyGPS=true;
-   else if(!sharing){gpsWanted=false;stopGPS();if(joined)status('GPS stopped. Sharing off.');}
+   else if(!sharing){gpsWanted=false;stopGPS();if(joined)status('Sharing off');}
   }
  }
 });
@@ -298,7 +371,7 @@ function closeDetails(){
  $('hunterDetails').hidden=true;
  $('hunterReading').textContent='';
  if(detailOnlyGPS && questions.needsFix()){detailOnlyGPS=false;questionGPS=true;}
- if(detailOnlyGPS){detailOnlyGPS=false;gpsWanted=false;stopGPS();if(joined)status('GPS stopped. Sharing off.');}
+ if(detailOnlyGPS){detailOnlyGPS=false;gpsWanted=false;stopGPS();if(joined)status('Sharing off');}
 }
 $('closeDetails').onclick=closeDetails;
 function updateDetails(){
@@ -418,7 +491,7 @@ function cacheLastKnown(rows){
 }
 $('fitAll').onclick=()=>showEveryone(true);
 function openMap(){
- status('Sharing off. Your group can\'t see you.');
+ status('Sharing off');
  autoFit=true;userMoved=false;seenHunters.clear();$('resumeCard').hidden=true;$('joinedCard').hidden=true;
  showTools(null); joined=true; for(const s of SCREENS)$(s).hidden=true; $('app').hidden=false; $('error').textContent=''; connection(); updateSharing();
  requestAnimationFrame(()=>{
@@ -434,9 +507,9 @@ function openMap(){
    // The map can be refused a moment before the news that the group turned on its password (or removed this phone) arrives. Give it a moment.
    setTimeout(()=>{if(mode!=='group'||group?.g!==g)return;if(groupInfo?.lock&&roster[uid])lockOut();else groupLost(g,e);},2500);
    return;}
-  haveSnapshot=true;locations={};render();status('Group access denied. Leave and rejoin with the current password.');if(sharing)void stopSharing();});
+  haveSnapshot=true;locations={};render();status('Group access denied · rejoin with the current password');if(sharing)void stopSharing();});
 }
-$('dismissNotice').onclick=()=>{local.set('huntlinkTipSeen',true);$('notice').hidden=true;};
+$('dismissNotice').onclick=()=>{local.set('huntlinkTipSeen',true);$('notice').hidden=true;syncNotes();};
 const OFFLINE_HINT='No connection. The group map needs signal to check the password. Your offline topo maps and waypoints still work: tap Offline topo maps.';
 // The sharing a hunter had on when HuntLinq closed. It resumes only after they enter the password again.
 function sharingToResume(){const intent=local.get('huntlinkSharing');return !!(uid&&intent&&intent.uid===uid&&(intent.g||null)===(group?.g||null)&&Date.now()-intent.at<12*3600000&&!(intent.until&&intent.until<=Date.now()));}
@@ -488,15 +561,15 @@ function onPosition(p,generation){
  if(!ownMarker){circle=L.circle([lat,lng],{radius:accuracy,color:'#1683ff',weight:1,fillOpacity:.12}).addTo(map);ownMarker=L.circleMarker([lat,lng],{radius:8,color:'#fff',weight:3,fillColor:'#1683ff',fillOpacity:1}).addTo(map).bindTooltip('You',{permanent:true,direction:'top',className:'hunter-label'});if(selectedHunter===null&&!questionGPS){if(markers.size&&!userMoved)showEveryone(false);else map.setView([lat,lng],16);}}
  else{ownMarker.setLatLng([lat,lng]);circle.setLatLng([lat,lng]).setRadius(accuracy);}
  updateDetails();questions.render();wind.update(lat,lng);
- if(!sharing)status('Your blue dot is on the map. Sharing off.'+(accuracy>100?' Your location is rough right now.':''));
- else if(!connected)status('Offline · your location will send when signal returns');
+ if(!sharing)status('Sharing off'+(accuracy>100?' · rough location':''));
+ else if(!connected)status('Offline · sends when signal returns');
  void publishFix();
 }
 function startGPS(highAccuracy=true){
- if(!navigator.geolocation){status('GPS is unavailable.');return false;}
+ if(!navigator.geolocation){status('Location unavailable');return false;}
  if(watch!==null)return true;
  gpsWanted=true;gpsDenied=false;
- status(highAccuracy?'Finding your location...':'Trying standard location accuracy...');
+ status('Finding your location…');
  const generation=++watchGeneration;
  lastPoll=Date.now();
  watch=navigator.geolocation.watchPosition(p=>onPosition(p,generation),e=>onGPSError(e,generation),{enableHighAccuracy:highAccuracy,maximumAge:earliestFix?0:5000,timeout:30000});
@@ -515,7 +588,7 @@ function onGPSError(e,generation){
  // say so, and try a one-off standard-accuracy fix when there has been no fix for a minute.
  gpsWeak=true;
  const last=fix?' Last location '+ago(Date.now()-fix.time)+' ago.':'';
- status((sharing?'Weak GPS signal · still sharing, looking for you.':'Weak GPS signal · looking for you.')+last);
+ status((sharing?'Weak GPS · still sharing':'Weak GPS')+last.replace(/\.$/,''));
  if((!fix||Date.now()-fix.time>COARSE)&&Date.now()-lastCoarse>COARSE&&navigator.geolocation.getCurrentPosition){
   lastCoarse=Date.now();
   navigator.geolocation.getCurrentPosition(p=>onPosition(p,generation),()=>{},{enableHighAccuracy:false,maximumAge:0,timeout:15000});
@@ -554,15 +627,15 @@ async function publishFix(){
   await set(ownRef(),{name,lat:sample.lat,lng:sample.lng,accuracy:sample.accuracy,measuredAt:sample.measuredAt,updatedAt:serverTimestamp()});
   if(generation===epoch&&gpsGeneration===watchGeneration&&sharing&&connected){
    lastFixSent=sample.time;lastSentOk=Date.now();rememberSharing();
-   if(Date.now()-sample.time<=LIVE)status('Sharing live · your group can see you'+(sample.accuracy>100?' (rough location)':''));
+   if(Date.now()-sample.time<=LIVE)status('Sharing live'+(sample.accuracy>100?' · rough location':''));
    else status(staleText(sample.time));
   }
  }catch(e){
   if(mode==='group'&&isDenied(e)&&groupInfo?.lock){lockOut();return;}
-  if(generation===epoch&&gpsGeneration===watchGeneration)status('Location update failed: '+(e.message||'Check connection'));}
+  if(generation===epoch&&gpsGeneration===watchGeneration)status('Couldn\'t send your location · check signal');}
  finally{writing=false;}
 }
-const staleText=t=>'Sharing · waiting for a new GPS reading (last one '+ago(Date.now()-t)+' ago).';
+const staleText=t=>'Sharing · no new GPS reading for '+ago(Date.now()-t);
 function stopGPS(){
  wind.hide();
  questionGPS=false;watchGeneration++;
@@ -575,7 +648,7 @@ function stopGPS(){
 // Sharing intent survives a reload or the phone discarding the tab, for up to 12 hours.
 function rememberSharing(){if(uid)local.set('huntlinkSharing',{uid,g:group?.g||null,at:Date.now(),until:shareUntil});}
 function stopLocally(){
- sharing=false;sharingPaused=false;earliestFix=0;armed=false;epoch++;lastSentOk=0;shareUntil=0;gpsWanted=false;stopGPS();updateSharing();
+ sharing=false;sharingPaused=false;remindShown=false;earliestFix=0;armed=false;epoch++;lastSentOk=0;shareUntil=0;gpsWanted=false;stopGPS();updateSharing();
  local.clear('huntlinkSharing');releaseWake();
 }
 async function stopSharing(guidance=''){
@@ -583,14 +656,13 @@ async function stopSharing(guidance=''){
  const stoppedUid=uid;
  local.set('huntlinkPendingStop',stoppedUid);
  const generation=epoch;
- const prefix=guidance?guidance+' ':'';
- status(prefix+'Sharing stopped on this phone. Server removal pending.');
+ status(guidance||'Stopping…');
  try{
   await remove(ownRef());
   if(epoch===generation)local.clear('huntlinkPendingStop');
-  if(epoch===generation)status(prefix+'Sharing off. Your shared location was removed.');
+  if(epoch===generation)status(guidance||'Sharing off');
  }catch{
-  if(epoch===generation)status(prefix+'Sharing stopped locally. Could not confirm server removal.');
+  if(epoch===generation)status((guidance?guidance+' ':'')+'Stopped · removal not confirmed');
  }
 }
 function startSharing(resumed=false){
@@ -601,11 +673,11 @@ function startSharing(resumed=false){
  shareUntil=resumed?(Number(local.get('huntlinkSharing')?.until)||0):(hours?Date.now()+hours*3600000:0);
  $('joinedCard').hidden=true;$('resumeCard').hidden=true;autoFit=true;userMoved=false;
  detailOnlyGPS=false;questionGPS=false;sharing=true;armed=false;epoch++;lastSent=0;lastFixSent=null;updateSharing();rememberSharing();if(!local.get('huntlinkTipSeen'))$('notice').hidden=false;
- status(!connected?'Offline · sharing will start when signal returns.':resumed?'Sharing resumed after HuntLinq restarted. Waiting for GPS…':'Preparing live sharing...');
+ status(!connected?'Offline · starts when signal returns':resumed?'Waiting for your location…':'Starting sharing…');
  requestWake();void arm();
 }
 $('share').onclick=()=>{
- if(mode==='demo'){status('Sharing is off in the demo. Start or join a group to share.');return;}
+ if(mode==='demo'){status('Demo · sharing off');return;}
  if(sharing){void stopSharing();return;}
  startSharing();
 };
@@ -639,7 +711,7 @@ function pauseVisibleSharing(){
  if(!sharing||sharingPaused)return;
  sharingPaused=true;armed=false;epoch++;
  stopGPS();
- status('Sharing paused while HuntLinq is hidden.');
+ status('Sharing paused');
 }
 function resumeVisibleSharing(){
  if(document.hidden||!joined)return;
@@ -648,11 +720,13 @@ function resumeVisibleSharing(){
  sharingPaused=false;earliestFix=Date.now();lastSent=0;
  render();
  if(!startGPS()){void stopSharing('GPS unavailable.');return;}
- status(connected?'Waiting for a fresh GPS reading to resume sharing.':'Offline · location updates paused.');
+ if(local.get('huntlinkTipSeen')){remindShown=true;syncNotes();}
+ status(connected?'Waiting for a fresh GPS reading…':'Offline · updates paused');
  requestWake();
  if(connected)void arm();
 }
 document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&remindShown){remindShown=false;syncNotes();}
  if(document.hidden)pauseVisibleSharing();else resumeVisibleSharing();
 });
 window.addEventListener('pagehide',pauseVisibleSharing);
@@ -801,7 +875,7 @@ function startDemo(){
  $('groupLabel').textContent='Demo party';$('groupLabel').hidden=false;$('groupTool').hidden=true;$('demoBar').hidden=false;$('notice').hidden=true;
  $('logout').querySelector('span').textContent='Exit demo';
  map.setView([48,-116.85],15);requestAnimationFrame(()=>map.invalidateSize());
- connection();updateSharing();status('Tap Hunters to see how far away each one is.');
+ connection();updateSharing();status('');
  demoTick();demoTimer=setInterval(demoTick,5000);
 }
 function exitDemo(){
@@ -944,7 +1018,7 @@ function enterGroup(saved,showInvite=false){
 function offerResume(){
  $('resumeText').textContent="You're still sharing your location with "+(mode==='group'&&group?group.name:'your group')+'.';
  $('resumeCard').hidden=false;$('joinedCard').hidden=true;
- status('Sharing is paused. Pick Keep sharing or Stop.');
+ status('Sharing paused');
 }
 $('resumeKeep').onclick=()=>{$('resumeCard').hidden=true;if(sharing)return;if(watch===null)earliestFix=Date.now();startSharing(sharingToResume());};
 $('resumeStop').onclick=()=>{$('resumeCard').hidden=true;void stopSharing();};
@@ -1220,10 +1294,10 @@ const soloRedirect=!!window.huntlinqSolo;  // no group on this phone: the page i
 if(!soloRedirect){onValue(ref(db,'.info/serverTimeOffset'),s=>{offset=s.val()||0;});
 onValue(ref(db,'.info/connected'),s=>{
  connected=s.val()===true;connection();if(pendingLeave)showPendingLeave();
- if(!connected){armed=false;if(sharing){epoch++;status(sharingPaused?'Sharing paused while HuntLinq is hidden.':'Offline · location updates paused. The group sees your last shared spot.');}}
+ if(!connected){armed=false;if(sharing){epoch++;status(sharingPaused?'Sharing paused':'Offline · updates paused');}}
  else if(pendingLeave){void finishLeave();}
- else if(sharing){lastSent=0;if(!sharingPaused)status(fix?'Back online · sending your location.':'Back online · waiting for your location to send.');void arm();}
- else if(joined&&!fix&&everConnected)status('Back online. Sharing off.');
+ else if(sharing){lastSent=0;if(!sharingPaused)status('Back online');void arm();}
+ else if(joined&&!fix&&everConnected)status('Back online · sharing off');
  if(connected)everConnected=true;
  if(connected)void finishGroupLeave();
  render();

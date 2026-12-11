@@ -54,7 +54,7 @@ export function setupWaypoints(map, $, savedBounds) {
       }
       if (!inside(point)) text += ' Outside this saved map.';
     }
-    $('returnInfo').textContent = text;
+    ($('returnInfo').querySelector('.noteText')||$('returnInfo')).textContent = text;
   }
   function setFix(position) {
     clearTimeout(expiry);

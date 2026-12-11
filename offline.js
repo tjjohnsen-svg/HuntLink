@@ -4,6 +4,7 @@ import { setupWaypoints } from './waypoints.js';
 import { addWind } from './wind.js';
 // The region outlines are generalized Census TIGERweb State_County polygons.
 const $ = id => document.getElementById(id);
+const noteText = id => { const el = $(id); return el.querySelector('.noteText') || el; };
 const topo = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}';
 const attribution = 'USGS The National Map';
 // Open where you were last looking (this phone only); the first time, the northwest.
@@ -27,10 +28,9 @@ let gpsWanted = false, gpsAccuracy = true, gpsSlowTimer = null, lastSoloResume =
 function locationHelp(button='My location') {
   const ua = navigator.userAgent;
   const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  const again = ' Then tap '+button+' again.';
-  if (apple) return 'Location is off for HuntLinq. On iPhone: Settings > Privacy & Security > Location Services: turn it on, tap Safari Websites, choose While Using the App and turn on Precise Location.'+again+' If iPhone asks, choose Allow While Using App instead of Allow Once.';
-  if (/Android/.test(ua)) return 'Location is off for HuntLinq. On Android: turn on Location in Settings, then in Chrome tap the icon left of the address > Permissions > Location > Allow.'+again;
-  return 'Location is off for HuntLinq. Allow location for this site in your browser settings.'+again;
+  if (apple) return 'Location is off. On iPhone: Settings > Privacy & Security > Location Services, tap Safari Websites, choose While Using the App. Then tap '+button+' again.';
+  if (/Android/.test(ua)) return 'Location is off. On Android: turn on Location, then in Chrome tap the icon left of the address > Permissions > Location > Allow. Then tap '+button+' again.';
+  return 'Location is off. Allow location for this site in your browser settings, then tap '+button+' again.';
 }
 
 const parcels = createParcelLayer(map,L);
@@ -63,7 +63,7 @@ const questions=setupQuestions({
   },
   waiting:()=>watch===null?'Tap My location for distance and direction.':'Waiting for a fresh fix from your phone.',
   findFix:()=>{if(watch===null){questionGPS=true;startGPS();}},
-  releaseFix:()=>{if(questionGPS){gpsWanted=false;stopGPS();$('gps').textContent='GPS off.';}},
+  releaseFix:()=>{if(questionGPS){gpsWanted=false;stopGPS();noteText('gps').textContent ='GPS off.';}},
   context:()=>{
     let inGroup=false; try{inGroup=!!localStorage.getItem('huntlinkGroup');}catch{}
     if(!inGroup&&!cachedHunters().length) return 'No active group on this phone, so I can only answer about your saved waypoints. Start or join a group (buttons under the map) to ask about hunters.';
@@ -184,18 +184,18 @@ function updatePlan() {
   $('download').disabled = !plan;
   if (!planning()) {
     footprint.remove();
-    $('status').textContent = 'Maps you look at with signal stay on this phone, so you can use them without signal.';
+    noteText('status').textContent = 'Maps you look at with signal stay on this phone, so you can use them without signal.';
     return;
   }
   if (!plan) {
     footprint.remove();
-    $('status').textContent = navigator.onLine ? 'Pan to an area in Idaho, Washington, Montana or Oregon and zoom in to select it.' : 'Connect to the internet to select and download a topo area.';
+    noteText('status').textContent = navigator.onLine ? 'Pan to an area in Idaho, Washington, Montana or Oregon and zoom in to select it.' : 'Connect to the internet to select and download a topo area.';
     return;
   }
   footprint.setBounds(plan.bounds).addTo(map);
   const estimate = Math.ceil(plan.tiles.length*35/1024);
   const same = pending && samePlan(pending,plan);
-  $('status').textContent = state+' · Outlined area is about '+areaSize().label+' across. Estimated '+estimate+' MB. '
+  noteText('status').textContent = state+' · Outlined area is about '+areaSize().label+' across. Estimated '+estimate+' MB. '
     +(same?'An interrupted download of this area will resume.':areas.length?'Saved as a new area ('+areas.length+' already on this device).':'');
 }
 function controls() {
@@ -234,21 +234,21 @@ function displayPosition(position, center) {
     else map.setView(point,Math.max(12,Math.min(15,map.getBoundsZoom(point.toBounds(5000)))),{animate:false});
   }
   const rough=radius>100?' Your location is rough right now.':'';
-  $('gps').textContent=covered ? 'Your blue dot is on the map. Private: only you see it.'+rough
+  noteText('gps').textContent =covered ? 'Your blue dot is on the map. Private: only you see it.'+rough
     : 'You are outside the downloaded area. '+point.lat.toFixed(5)+', '+point.lng.toFixed(5)+'.'+rough;
 }
 function startGPS(highAccuracy=true) {
   $('locAsk').hidden=true;
-  if (!navigator.geolocation) { $('gps').textContent='Location is unavailable on this device.'; return; }
+  if (!navigator.geolocation) { noteText('gps').textContent ='Location is unavailable on this device.'; return; }
   gpsWanted=true; gpsAccuracy=highAccuracy;
   const token=++generation;
   $('stopGps').hidden=false;
-  $('gps').textContent='Finding your location…';
+  noteText('gps').textContent ='Finding your location…';
   let retried=false;
   // Under timber a precise GPS fix can take a while. Say so, but keep looking.
   clearTimeout(gpsSlowTimer);
   gpsSlowTimer=setTimeout(()=>{
-    if (token===generation && !lastPosition) $('gps').textContent='Still finding your location… '+locationHelp('My location').replace('Location is off for HuntLinq. ','If nothing shows up: ');
+    if (token===generation && !lastPosition) noteText('gps').textContent ='Still finding your location… '+'Still no location? '+locationHelp('My location').replace('Location is off. ','');
   },30000);
   watch=navigator.geolocation.watchPosition(position => {
     if (token!==generation) return;
@@ -264,7 +264,7 @@ function startGPS(highAccuracy=true) {
     if (error.code===1) {
       gpsWanted=false;
       stopGPS();
-      $('gps').textContent=locationHelp('My location');
+      noteText('gps').textContent =locationHelp('My location');
       return;
     }
     // Timeouts and "position unavailable" happen under timber or in canyons. Keep the dot if there is one, and keep the watch.
@@ -277,7 +277,7 @@ function startGPS(highAccuracy=true) {
       startGPS(false);
       return;
     }
-    $('gps').textContent='No location fix yet. Move to where you can see more sky, then tap My location.';
+    noteText('gps').textContent ='No location fix yet. Move to where you can see more sky, then tap My location.';
   },{enableHighAccuracy:highAccuracy,maximumAge:5000,timeout:30000});
 }
 // iPhone and Android can stop a page's GPS while it is in the background or frozen, sometimes without an error.
@@ -337,31 +337,31 @@ function showSaved() {
   map.setMinZoom(12); map.setMaxBounds(bounds.pad(0.15));
   map.fitBounds(bounds,{maxZoom:15,animate:false});
   localTiles=new SavedTiles({areaId:area.id,bounds,noWrap:true,minZoom:12,maxNativeZoom:16,maxZoom:18,attribution}).addTo(map);
-  localTiles.on('tileerror',()=>{if(viewing)$('status').textContent='A saved tile is missing or unreadable. Download this area again before leaving coverage.';});
+  localTiles.on('tileerror',()=>{if(viewing)noteText('status').textContent ='A saved tile is missing or unreadable. Download this area again before leaving coverage.';});
   footprint.setBounds(bounds).addTo(map); applyBase();
   parcels.remove().clearLayers();
   $('landToggle').checked=true;
   $('landLabel').textContent='Show saved public land';
   if (area.publicLand?.length) {
     parcels.addData({type:'FeatureCollection',features:area.publicLand}).addTo(map);
-    $('landNote').textContent=area.publicLand.some(f=>!f.properties?.Pub_Access)
+    noteText('landNote').textContent =area.publicLand.some(f=>!f.properties?.Pub_Access)
       ? 'USGS public land, saved before access details were added. Download this area again to see which land is open, restricted or closed.'
       : 'USGS public land · Tap a parcel for details. Verify hunting access locally.';
-    $('landNote').append(landLegend('topo'));
+    noteText('landNote').append(landLegend('topo'));
   } else {
-    $('landNote').textContent=area.publicLand ? 'USGS returned no mapped public parcels in this area.'
+    noteText('landNote').textContent =area.publicLand ? 'USGS returned no mapped public parcels in this area.'
       : 'Topo only. Download this area again with public-land boundaries to see them offline.';
   }
-  $('status').textContent=area.state+' · Saved topo · '+(area.bytes/1048576).toFixed(1)+' MB · '+new Date(area.date).toLocaleDateString()+(areas.length>1?' · '+areas.length+' areas saved':'');
+  noteText('status').textContent =area.state+' · Saved topo · '+(area.bytes/1048576).toFixed(1)+' MB · '+new Date(area.date).toLocaleDateString()+(areas.length>1?' · '+areas.length+' areas saved':'');
   if (lastPosition) displayPosition(lastPosition,false);
-  else if (watch===null) $('gps').textContent='Tap My location for private GPS.';
+  else if (watch===null) noteText('gps').textContent ='Tap My location for private GPS.';
   controls(); void showStorage();
 }
 function choose() {
   parcels.remove().clearLayers();
   $('landLabel').textContent='Include public-land boundaries';
   $('landToggle').checked=true;
-  viewing=false; waypoints.show(); gpsWanted=false; stopGPS(); $('gps').textContent=''; $('storageNote').hidden=true;
+  viewing=false; waypoints.show(); gpsWanted=false; stopGPS(); noteText('gps').textContent =''; $('storageNote').hidden=true;
   localTiles?.remove(); map.setMaxBounds(null); map.setMinZoom(5);
   applyBase(); listAreas(); controls(); updatePlan();
 }
@@ -423,7 +423,7 @@ async function download(resume=false) {
     }
     if (job.includeLand && !job.publicLand) {
       loadingLand=true;
-      $('status').textContent='Downloading public-land boundaries…';
+      noteText('status').textContent ='Downloading public-land boundaries…';
       const data=await downloadPublicLand(L.latLngBounds(job.bounds),active.signal);
       job={...job, publicLand:data.features, landBytes:data.bytes};
       await savePending(job); loadingLand=false; progressAt=Date.now();
@@ -434,7 +434,7 @@ async function download(resume=false) {
     const todo=job.tiles.filter(t=>!have.has(tileKey(job.id,t)));
     let saved=job.tiles.length-todo.length, next=0, bytes=blobs.reduce((n,b)=>n+(b?.size||0),0);
     $('progress').max=job.tiles.length; $('progress').value=saved;
-    $('status').textContent=(saved?'Resuming download · '+saved+' of '+job.tiles.length+' tiles already saved.':'Downloading the outlined area.')+' Keep HuntLinq open.';
+    noteText('status').textContent =(saved?'Resuming download · '+saved+' of '+job.tiles.length+' tiles already saved.':'Downloading the outlined area.');
     async function worker() {
       try {
         while (next<todo.length && !active.signal.aborted) {
@@ -459,13 +459,13 @@ async function download(resume=false) {
     area=await readAreas(); if (area?.id!==job.id) area=areas.find(a=>a.id===job.id)||area;
     showSaved();
   } catch(error) {
-    $('status').textContent=error?.full
+    noteText('status').textContent =error?.full
       ? (areas.length>=MAX_AREAS?'This device already holds '+MAX_AREAS+' saved areas. Delete one to save another.':'Not enough device storage for this area. Delete a saved area and retry.')
       : (loadingLand?'Download incomplete. Retry the boundaries or uncheck them for topo only.':'Download incomplete. Tap Resume download when you have signal; tiles already saved are kept.')
         +(areas.length?' Your saved areas are still available.':'');
   } finally {
     clearInterval(stall); controller=null; controls(); $('cancel').disabled=false;
-    if (!viewing) { const message=$('status').textContent; updatePlan(); $('status').textContent=message; }
+    if (!viewing) { const message=$('status').textContent; updatePlan(); noteText('status').textContent =message; }
   }
 }
 
@@ -479,9 +479,9 @@ $('locate').onclick=()=>{
 $('redownload').onclick=()=>{
   const bounds=L.latLngBounds(area.bounds);
   choose(); map.setView(bounds.getCenter(),map.getZoom(),{animate:false});
-  $('status').textContent='Same area selected. With signal, tap Download to save it again; your waypoints stay.';
+  noteText('status').textContent ='Same area selected. With signal, tap Download to save it again; your waypoints stay.';
 };
-$('stopGps').onclick=()=>{gpsWanted=false;stopGPS();$('gps').textContent='GPS off.';};
+$('stopGps').onclick=()=>{gpsWanted=false;stopGPS();noteText('gps').textContent ='GPS off.';};
 $('landToggle').onchange=()=>{
   if (viewing && area.publicLand?.length) {
     if ($('landToggle').checked) parcels.addTo(map); else parcels.remove();
@@ -501,7 +501,7 @@ $('delete').onclick=async()=>{
     const tx=db.transaction(['meta','tiles'],'readwrite'), complete=finished(tx);
     tx.objectStore('meta').delete(area.id);tx.objectStore('tiles').delete(tileRange(area.id));
     await complete;area=await readAreas();if(area)showSaved();else choose();
-  } catch { $('status').textContent='Could not delete the saved area. Try again.'; }
+  } catch { noteText('status').textContent ='Could not delete the saved area. Try again.'; }
 };
 map.on('moveend',updatePlan);
 window.addEventListener('pagehide',()=>{stopGPS();controller?.abort();});
@@ -521,7 +521,7 @@ let inGroup=false, groupName='';
 try { const saved=JSON.parse(localStorage.getItem('huntlinkGroup')); inGroup=!!saved?.g; groupName=String(saved?.name||''); } catch {}
 $('groupMapLink').hidden=!inGroup; $('groupBar').hidden=inGroup;
 if (groupName) { $('groupLabel').textContent=groupName; $('groupLabel').hidden=false; }
-try { const note=sessionStorage.getItem('huntlinkNote'); if (note) { sessionStorage.removeItem('huntlinkNote'); $('soloNote').textContent=note; $('soloNote').hidden=false; } } catch {}
+try { const note=sessionStorage.getItem('huntlinkNote'); if (note) { sessionStorage.removeItem('huntlinkNote'); noteText('soloNote').textContent=note; $('soloNote').hidden=false; } } catch {}
 try {
   const viewer=new URL('./offline.html',location.href).href;
   const registration=await navigator.serviceWorker.getRegistration(viewer) || await navigator.serviceWorker.register('./sw.js');
@@ -555,5 +555,39 @@ try {
   // If this phone already allowed location, show the GPS dot right away (nothing is asked and nothing leaves the phone).
   navigator.permissions?.query({name:'geolocation'}).then(r=>{ if (r.state==='granted' && watch===null && !controller) startGPS(); }).catch(()=>{});
 } catch {
-  $('status').textContent='Offline storage is unavailable. Open HuntLinq online in a browser with device storage enabled and try again.';
+  noteText('status').textContent ='Offline storage is unavailable. Open HuntLinq online in a browser with device storage enabled and try again.';
 }
+
+// Notices on the map: small pills, one at a time (most important first), each with × to dismiss.
+// A dismissed notice stays away until its words change.
+{
+  // An old saved map's age warning (with its Download again button) comes before the routine status line.
+  const order = () => ['soloNote', 'returnInfo', 'gps', ...($('redownload').hidden ? ['status', 'storageNote'] : ['storageNote', 'status']), 'landNote'].map($);
+  const closeFor = { soloNote: 'dismissSoloNote', returnInfo: 'dismissReturn', gps: 'dismissGps', status: 'dismissStatus', storageNote: 'dismissStorage', landNote: 'dismissLand' };
+  const quiet = /^(Opening maps…|Maps you look at with signal|Your blue dot is on the map\. Private|Tap My location for private GPS\.|GPS off\.)/;
+  const words = el => (el.querySelector('.noteText')||el).textContent.trim();
+  const dismissed = () => { try { return JSON.parse(localStorage.getItem('huntlinqNotesOff') || '[]'); } catch { return []; } };
+  let queued = false;
+  const sync = () => {
+    queued = false;
+    const off = dismissed();
+    let shown = false;
+    for (const el of order()) {
+      const text = words(el);
+      const skip = el.hidden || !text || quiet.test(text) || off.includes(text);
+      el.classList.toggle('noteOff', shown || skip);
+      if (!skip && !shown) shown = true;
+    }
+  };
+  const queue = () => { if (!queued) { queued = true; queueMicrotask(sync); } };
+  for (const el of order()) {
+    new MutationObserver(queue).observe(el, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    $(closeFor[el.id]).onclick = () => {
+      const list = dismissed().filter(t => t !== words(el)); list.push(words(el));
+      try { localStorage.setItem('huntlinqNotesOff', JSON.stringify(list.slice(-20))); } catch {}
+      sync();
+    };
+  }
+  sync();
+}
+new ResizeObserver(()=>{const n=$('mapNotes');if(n)map.getContainer().style.setProperty('--notes-clearance',(n.offsetHeight?n.offsetHeight+8:0)+'px');}).observe($('mapNotes'));

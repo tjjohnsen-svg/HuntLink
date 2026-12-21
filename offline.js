@@ -44,8 +44,10 @@ function showGroup() {
   if (!hunters.length || !$('groupToggle').checked) return;
   groupLayer.addTo(map);
   for (const h of hunters) {
-    const ageMin=Math.max(0,Math.round((Date.now()-h.time)/60000));
-    const tip=document.createElement('span'); tip.textContent=h.name+' · last '+(ageMin<60?ageMin+'m':Math.floor(ageMin/60)+'h')+' ago';
+    const seconds=Math.max(0,Math.floor((Date.now()-h.time)/1000));
+    const age=seconds<60?seconds+'s':seconds<3600?Math.floor(seconds/60)+'m':Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m';
+    const tip=document.createElement('span');
+    tip.textContent=h.name+' · Last known · '+(h.knownAge?age+' ago':'GPS fix age unknown');
     L.circleMarker([h.lat,h.lng],{radius:8,color:'#fff',weight:2,dashArray:'3 3',fillColor:'#a1887f',fillOpacity:.8}).addTo(groupLayer).bindTooltip(tip,{permanent:true,direction:'top'});
   }
 }

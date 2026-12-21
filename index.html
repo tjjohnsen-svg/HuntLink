@@ -113,6 +113,46 @@
 #app:has(#panel>:not([hidden])) #partyMapHint{display:none}
 #memberNotice:not([hidden])~#statusBar.tone-off{display:none}
 #groupPanel #passBox[open]{min-width:0}
+#app>header{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;padding-block:4px}
+#fieldState{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:650;line-height:1.25;min-height:25px;padding-bottom:3px;color:#e1eae3}
+#fieldState::before{content:"";width:9px;height:9px;border-radius:50%;background:#adbeb4;flex:none}
+#fieldState.live::before{background:#87e8a4}
+#fieldState.wait::before{background:#ffd37d}
+#fieldState.warn::before{background:#ff947b}
+#groupLabel{justify-self:end;max-width:100%}
+#app>#panel:has(#hunterList:not([hidden])){max-height:45dvh;padding:6px 8px max(8px,env(safe-area-inset-bottom))}
+#hunterList{max-width:540px;width:100%;justify-self:center;min-width:0}
+#friends button{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:2px 8px;min-height:54px;padding:7px 10px}
+#friends .swatch{grid-row:1/3}
+#friends strong{overflow-wrap:anywhere}
+#friends .range{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
+#friends small{grid-column:2/-1;font-size:13px;color:#344e42;font-weight:500;overflow-wrap:anywhere}
+#friends button:is(.last,.active){opacity:1;font-style:normal;background:#ece6d8}
+#friends button:is(.last,.active) small{color:#694315}
+#friends button:is(.last,.active) .swatch,.hunter-dot.active{border-style:dashed}
+#friends button.live+button:not(.live){margin-top:7px}
+#whoSees{padding:0 10px}
+#whoSees summary,#allHunters,#fitAll{cursor:pointer;min-height:44px}
+#whoSees summary{padding:12px 0}
+#whoSees p{padding-bottom:10px}
+#mapNotes #hunterDetails{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px;padding:8px 8px 8px 12px}
+#hunterReading{display:grid;gap:3px;line-height:1.28}
+#hunterReading strong{font-size:17px}
+#hunterReading small{font-size:13px;color:#e0e9e0}
+#closeDetails{grid-column:2;grid-row:1;align-self:start}
+#showPair{grid-column:1/-1;min-height:44px;background:#c7e79a;color:#192b23}
+.hunter-icon{display:grid;place-items:center}
+.hunter-icon.picked .hunter-dot{box-shadow:0 0 0 3px #192b23,0 0 0 6px #dcff86}
+.hunter-icon.grouped .hunter-dot{display:none}
+.hunter-total{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#20382b;color:white;font:bold 17px system-ui;border:3px solid #c7e79a;box-shadow:0 0 0 2px #192b23,0 2px 6px #0009}
+.leaflet-tooltip.hunter-label{max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.leaflet-tooltip.hunter-label::before{display:none}
+.field-bearing{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff)}
+#friends .range{max-width:138px}
+/* Shifted pins keep a stem ending at the geographic point. */
+.hunter-icon.shifted::before{content:"";position:absolute;top:21px;left:22px;width:46px;height:2px;transform-origin:left center;transform:rotate(var(--pin-angle));background:#fff;box-shadow:0 0 2px 1px #192b23;pointer-events:none;z-index:-1}
+.hunter-icon.shifted::after{content:"";position:absolute;left:18px;top:18px;width:8px;height:8px;border-radius:50%;background:#fff;border:2px solid #192b23;transform:rotate(var(--pin-angle)) translateX(46px);pointer-events:none;z-index:-1}
+#mapNotes #hunterDetails{background:#20372af7}
 </style>
 <link rel="stylesheet" href="./map-nav.css">
 </head>
@@ -138,7 +178,7 @@
 if(s)document.getElementById(s).hidden=false;})();
 </script>
 <section id="app" hidden>
-<header><h1>🌲 HuntLinq</h1><button id="groupLabel" type="button" aria-controls="groupPanel" aria-expanded="false" hidden></button></header>
+<header><h1>🌲 HuntLinq</h1><button id="groupLabel" type="button" aria-controls="groupPanel" aria-expanded="false" hidden></button><div id="fieldState" role="status" aria-live="polite">Sharing off</div></header>
 <nav class="map-tools" aria-label="Group map tools">
   <button id="locate"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><span>My location</span></button>
   <button id="share" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 11 7-4m-7 6 7 4"/></svg><span>Start sharing</span></button>
@@ -152,10 +192,10 @@ if(s)document.getElementById(s).hidden=false;})();
 <div id="memberNotice" role="status" hidden></div>
 <div id="demoBar" role="note" hidden><span>Demo · made-up hunters. Nothing is shared or saved.</span><button id="exitDemo" type="button">Exit demo</button></div>
 <div id="resumeCard" class="mapCard" role="alertdialog" aria-labelledby="resumeText" hidden><p id="resumeText"></p><div class="buttons"><button id="resumeKeep" class="primary" type="button">Keep sharing</button><button id="resumeStop" class="danger" type="button">Stop</button></div></div><div id="joinedCard" class="mapCard" role="note" hidden><p><strong id="joinedTitle"></strong></p><p>You can see hunters who are sharing. Your location is private.</p><div class="buttons"><button id="joinedShare" class="primary" type="button">Start sharing</button><button id="joinedClose" type="button">Maybe later</button></div></div>
-<div id="hunterDetails" hidden><span id="hunterReading" role="status"></span><button id="closeDetails" aria-label="Close hunter details">×</button></div>
+<div id="hunterDetails" hidden><span id="hunterReading" role="status"></span><button id="showPair" type="button" hidden>Show both of us</button><button id="closeDetails" aria-label="Close hunter details">×</button></div>
 <div id="landPill" class="notePill landPill" hidden><div id="landNotice" role="status" hidden></div><button id="dismissLand" class="noteX" type="button" aria-label="Hide public land key">×</button></div>
-<div id="notice" class="notePill" hidden><p>Keep app open while sharing</p><button id="dismissNotice" class="noteX" type="button" aria-label="Dismiss tip">×</button></div>
-<div id="remind" class="notePill" role="status" hidden><span>Updates paused · keep app open</span><button id="dismissRemind" class="noteX" type="button" aria-label="Dismiss reminder">×</button></div>
+<div id="notice" class="notePill" hidden><p>Keep HuntLinq open for live updates</p><button id="dismissNotice" class="noteX" type="button" aria-label="Dismiss tip">×</button></div>
+<div id="remind" class="notePill" role="status" hidden><span>Keep HuntLinq open for live updates</span><button id="dismissRemind" class="noteX" type="button" aria-label="Dismiss reminder">×</button></div>
 <div id="statusBar" class="notePill tone-off"><div class="statusLine"><span id="connection" class="pill">Connecting…</span><div><span id="status" role="status">Sharing off</span><span id="partyMapHint" hidden></span></div><button id="dismissStatus" class="noteX" type="button" aria-label="Dismiss status">×</button></div></div>
 
 </div>
@@ -192,13 +232,18 @@ if(s)document.getElementById(s).hidden=false;})();
  <ul id="memberList" aria-label="Group members"></ul>
  <div id="hostActions" class="buttons" hidden><button type="button" id="hostLater">Maybe later</button><button type="button" id="hostShare">Start sharing</button></div>
  <details id="leaderTools" hidden><summary>Manage group</summary><label class="check" id="lockOption" hidden><input type="checkbox" id="lockToggle"> Ask for the lock password each time HuntLinq opens (turn off to remove it)</label><div id="lockSetup" hidden><input id="lockPass" type="password" autocomplete="new-password" minlength="4" maxlength="100" placeholder="Lock password (4 or more characters)" aria-label="Lock password"><button id="lockSave" type="button">Save password</button></div><button id="resetInvite" class="danger" type="button">Reset password and link</button><p class="hint">Reset stops the old password and link. People already in the group stay.</p><p id="leaderStatus" role="status"></p></details></div>
-<div id="hunterList" hidden><div id="whoSees" role="note"><b>Who can see you</b><p id="whoSeesText"></p></div><div id="friends"></div><button id="fitAll" type="button">Show everyone on the map</button></div>
+<div id="hunterList" hidden>
+ <div class="partyHead"><strong id="hunterCount">Hunters</strong><button id="allHunters" hidden>All hunters</button></div>
+ <div id="friends"></div>
+ <button id="fitAll" type="button">Show everyone on the map</button>
+ <details id="whoSees"><summary>Who can see me?</summary><p id="whoSeesText"></p></details>
+</div>
 
 
 
 </div></section>
 <script type="module">
-import { setupQuestions, compassDirection, cachedPeople } from './assistant.js';
+import { setupQuestions, compassDirection, cachedPeople, formatDistance } from './assistant.js';
 import { addPublicLand } from "./public-land.js";
 import { addWind } from './wind.js';
 import { initializeApp } from './vendor/firebase/firebase-app.js';
@@ -235,7 +280,15 @@ parcelButton.onclick=()=>{
  try{localStorage.setItem('huntlinkPublicLand',String(map.hasLayer(publicLand)));}catch{}
 };
 $('layerOptions').append(layers.getContainer());
+let nearby=null;
 function showTools(active) {
+ if(active!=='huntersTool')nearby=null;
+ if(active==='huntersTool'){
+  if(selectedHunter!==null)closeDetails();
+  $('panel').scrollTop=0;
+  $('whoSees').open=false;
+  render();
+ }
  for(const [button, panel] of [['huntersTool','friends'], ['moreTool','morePanel'], ['groupTool','groupPanel']]){
   const open=button===active;
   $(button).setAttribute('aria-expanded',String(open));
@@ -270,7 +323,7 @@ function setBase(name){
 $('layersTool').onclick=()=>setBase(map.hasLayer(topo)?'satellite':'topo');
 try{if(localStorage.getItem('huntlinkBase')==='topo')setBase('topo');}catch{}
 // Picking something in More closes the menu.
-$('askTool').addEventListener('click',()=>showTools(null));
+$('askTool').addEventListener('click',()=>{closeDetails();showTools(null);});
 new ResizeObserver(()=>map.invalidateSize()).observe($('map'));
 L.control.scale({metric:false,imperial:true}).addTo(map);
 const wind=addWind(map);
@@ -289,12 +342,17 @@ everyoneControl.addTo(map);
 function partyPoints(){const pts=[...markers.values()].map(m=>m.getLatLng());if(ownMarker)pts.push(ownMarker.getLatLng());return pts;}
 function showEveryone(manual){
  const pts=partyPoints();
+ if(manual){
+  closeDetails();showTools(null);map.invalidateSize({pan:false});
+  autoFit=false;
+ }
  if(manual&&!markers.size)status('Nobody else is sharing yet');
  if(!pts.length)return false;
  // Automatic fits jump without animation, so a tap that follows right after is never swallowed by a running zoom.
- const opts={animate:!!manual};
+ const opts={animate:false};
  if(pts.length===1)map.setView(pts[0],Math.max(map.getZoom(),15),opts);
- else map.fitBounds(L.latLngBounds(pts).pad(0.2),{maxZoom:16,...opts});
+ else map.fitBounds(L.latLngBounds(pts),{maxZoom:16,paddingTopLeft:[42,54],
+  paddingBottomRight:[42,Math.min(map.getSize().y/2,$('mapNotes').offsetHeight+104)],...opts});
  return true;
 }
 function maybeAutoFit(){
@@ -319,6 +377,7 @@ function locationHelp(button){
 }
 let lastFixSent=null, watchGeneration=0, pendingLeave=null, finishingLeave=false;
 let haveSnapshot=false, shareUntil=0;
+let pendingRemoval=false, removalFailed=false, sendFailed=false, removedUntil=0;
 let everConnected=false, gpsWeak=false, lastPoll=0, lastCoarse=0, lastSentOk=0, wakeLock=null, cleaned=new Map(), lastCache='';
 const storage={get(){try{return localStorage.getItem('huntlinkName')||''}catch{return ''}},set(v){try{localStorage.setItem('huntlinkName',v)}catch{}},clear(){try{localStorage.removeItem('huntlinkName')}catch{}}};
 const local={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},clear(k){try{localStorage.removeItem(k)}catch{}}};
@@ -336,9 +395,27 @@ function ago(ms){
 // Single status bar: one message plus a colored tone and the connection pill.
 function status(s){$('status').textContent=s;paintStatus();syncNotes();}
 function paintStatus(){
- let tone='off';
+ let tone='off',summary='Sharing off',kind='';
+ const current=lastSentOk>0&&Date.now()-lastFixSent<LIVE&&Date.now()-lastSentOk<ACTIVE;
+ if(mode==='demo')summary='Demo · Sharing off';
+ else if(pendingRemoval){
+  summary=removalFailed?'Sharing stopped · Removal not confirmed':connected?'Sharing stopped · Removing last spot…':'Stopped on this phone · Last spot may remain visible until reconnected';
+  kind='warn';
+ }else if(sharingPaused||!$('resumeCard').hidden){summary='Sharing paused';kind='wait';}
+ else if(!connected){summary=sharing?'Offline · Updates paused':'Offline · Sharing off';kind='warn';}
+ else if(!sharing&&Date.now()<removedUntil){summary='Sharing off · Shared location removed';}
+ else if(gpsDenied){summary='Location is off · Not sharing';kind='warn';}
+ else if(sharing){
+  if(sendFailed){summary='Update failed · Check signal';kind='warn';}
+  else if(gpsWeak||fix&&!freshFix()){summary='Weak GPS · Waiting for a fresh fix';kind='wait';}
+  else if(!current){summary=fix?'Sending location…':'Finding you…';kind='wait';}
+  else{summary='Sharing live'+(fix?.accuracy>100?' · Rough location':'');kind='live';}
+ }
+ const badge=$('fieldState');
+ if(badge.textContent!==summary)badge.textContent=summary;
+ badge.className=kind;
  if(!connected)tone='offline';
- else if(sharing&&!sharingPaused){tone=fix&&!gpsWeak&&Date.now()-fix.time<=LIVE?'live':'weak';}
+ else if(sharing)tone=kind==='live'?'live':'weak';
  for(const t of ['off','live','weak','offline'])$('statusBar').classList.toggle('tone-'+t,t===tone);
  $('shareUntilNote').textContent=sharing&&shareUntil?'Stops at '+new Date(shareUntil).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 }
@@ -351,21 +428,26 @@ function syncNotes(){
  const notes=$('mapNotes'); if(!notes)return;  // the page is being left
  const up=el=>!!el&&!el.hidden&&notes.parentElement&&!notes.parentElement.hidden;
  const card=up($('resumeCard'))||up($('joinedCard'));
- const tip=up($('notice'));
- const remind=remindShown&&!card&&!tip;
+ const detail=up($('hunterDetails'));
+ const tip=up($('notice'))&&!detail;
+ const remind=remindShown&&!card&&!tip&&!detail;
  $('remind').hidden=!remind;
  const text=$('status').textContent;
  $('partyMapHint').hidden=mode!=='group'||!connected||text!=='Sharing off'||!$('partyMapHint').textContent;
  const help=text.startsWith('Location is off');
  $('statusBar').classList.toggle('statusHelp',help);
- const statusOK=!!text&&!statusDismissed.has(text);
+ const duplicate=/^(Sharing live|Offline · updates paused|Starting sharing|Stopping…|Back online$)/.test(text)
+  ||(text==='Sharing off'&&$('partyMapHint').hidden);
+ const statusOK=!!text&&!duplicate&&!statusDismissed.has(text);
  // Location-blocked steps matter more than the tips, but never sit under a card.
  const helpUp=help&&statusOK&&!card;
  const lw=landWords();
  // Public-land key: a slim pill with its own ×, lowest priority.
  const landUp=!!lw&&lw!==landOff&&!card&&!helpUp&&!tip&&!remind&&!up($('hunterDetails'))&&!up($('demoBar'))&&!statusOK;
  $('landPill').hidden=!landUp;
- const pick=card?'card':helpUp?'help':tip?'tip':remind?'remind':up($('hunterDetails'))?'hunterDetails':up($('demoBar'))?'demoBar':statusOK?'status':landUp?'land':null;
+ $('memberNotice').classList.toggle('noteHidden',card||helpUp||detail);
+ const arrived=up($('memberNotice'))&&!card&&!helpUp&&!detail;
+ const pick=arrived?'arrival':card?'card':helpUp?'help':tip?'tip':remind?'remind':up($('hunterDetails'))?'hunterDetails':up($('demoBar'))?'demoBar':statusOK?'status':landUp?'land':null;
  $('statusBar').hidden=!(pick==='help'||pick==='status');
  $('notice').classList.toggle('noteHidden',pick!=='tip');
  $('remind').classList.toggle('noteHidden',pick!=='remind');
@@ -374,10 +456,10 @@ function syncNotes(){
 $('dismissLand').onclick=()=>{landOff=landWords();syncNotes();};
 new MutationObserver(syncNotes).observe($('landNotice'),{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['hidden']});
 // Keep the Everyone button and map credits above the notices at the bottom of the map.
-new ResizeObserver(()=>{const n=$('mapNotes');if(n)map.getContainer().style.setProperty('--notes-clearance',(n.offsetHeight?n.offsetHeight+8:0)+'px');}).observe($('mapNotes'));
+new ResizeObserver(()=>{const n=$('mapNotes');if(n)map.getContainer().style.setProperty('--notes-clearance',(n.offsetHeight?n.offsetHeight+30:0)+'px');}).observe($('mapNotes'));
 $('dismissStatus').onclick=()=>{statusDismissed.add($('status').textContent);syncNotes();};
 $('dismissRemind').onclick=()=>{remindShown=false;syncNotes();};
-for(const el of ['resumeCard','joinedCard','notice','landNotice','hunterDetails','demoBar'].map($).filter(Boolean))new MutationObserver(syncNotes).observe(el,{attributes:true,attributeFilter:['hidden','class']});
+for(const el of ['resumeCard','joinedCard','memberNotice','notice','landNotice','hunterDetails','demoBar'].map($).filter(Boolean))new MutationObserver(syncNotes).observe(el,{attributes:true,attributeFilter:['hidden','class']});
 function connection(){ $('connection').textContent=connected?'Online':'Offline'; $('connection').className='pill '+(connected?'on':'off'); $('connection').hidden=connected; paintStatus(); }
 function updateSharing(){ if(sharing)$('hostActions').hidden=true; $('sharingOptions').hidden=!sharing; $('share').querySelector('span').textContent=sharing?'Stop sharing':'Start sharing'; $('share').className=sharing?'danger':'primary'; $('share').disabled=busy; $('share').setAttribute('aria-pressed',String(sharing)); }
 function safeText(s){const e=document.createElement('span'); e.textContent=s; return e;}
@@ -397,7 +479,7 @@ const questions=setupQuestions({
   if(!joined)return [];
   if(mode==='demo')return questionMembers;
   if(!connected&&!haveSnapshot)return cachedPeople();
-  return questionMembers.filter(t=>fixAge(t)*1000<=KEEP);
+  return questionMembers.filter(t=>fixAge(t)*1000<KEEP);
  },
  ownFix:()=>freshFix()?fix:null,
  waiting:()=>watch===null?'Tap My location for distance and direction.':'Waiting for a fresh fix from your phone.',
@@ -418,19 +500,26 @@ const questions=setupQuestions({
   }
  }
 });
-function bearingText(p){
- if(!freshFix())return '';
+function rangeTo(p){
+ if(!freshFix())return {meters:Infinity,text:''};
  const meters=L.latLng(fix).distanceTo(p);
- const yards=Math.round(meters/0.9144);
  const uncertainty=fix.accuracy+(Number.isFinite(p.accuracy)?p.accuracy:0);
- return meters<=uncertainty?'very close to you (about '+yards.toLocaleString()+' yd)':'about '+yards.toLocaleString()+' yd '+compassDirection(fix,p);
+ const distance=formatDistance(meters);
+ return {meters,text:meters<=uncertainty?distance+' · Direction uncertain':distance+' '+compassDirection(fix,p)};
 }
 // Distinct colors (never the blue used for "You") and initials make hunters easy to tell apart.
 // No yellow, green or purple, which the public-land outlines use on the satellite and topo maps.
 const PALETTE=['#e53935','#ef6c00','#d81b60','#00838f','#6d4c41','#37474f','#283593','#880e4f'];
 function colorFor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;return PALETTE[h%PALETTE.length];}
 function initials(n){const w=String(n||'').match(/[\p{L}\p{N}]+/gu)||['?'];return (w.length>1?w[0][0]+w[1][0]:w[0].slice(0,2)).toUpperCase();}
+let bearingLine=null;
+function clearBearing(){
+ if(bearingLine)bearingLine.remove();
+ bearingLine=null;
+}
 function closeDetails(){
+ clearBearing();
+ scheduleLayout();
  selectedHunter=null;
  $('hunterDetails').hidden=true;
  $('hunterReading').textContent='';
@@ -441,25 +530,35 @@ $('closeDetails').onclick=closeDetails;
 function updateDetails(){
  if(selectedHunter===null)return;
  const p=locations[selectedHunter];
- if(!joined||!p||!markers.has(selectedHunter)||fixAge(p)*1000>KEEP){closeDetails();return;}
- const age=Math.floor(fixAge(p));
- const when=Number.isFinite(p.measuredAt)
-   ? ((connected&&age<30)?'updated ':'last seen ')+(age<120?age+'s':ago(age*1000))+' ago'
-   : 'updated '+age+'s ago';
- let reading='Finding your location…';
- if(freshFix())reading=bearingText(p);
- else if(watch===null){reading='Tap My location for distance and direction';}
- else if(fix){reading='Waiting for a fresh location from your phone';}
- $('hunterReading').textContent=String(p.name||'Hunter')+' · '+reading+' · '+when;
+ if(!joined||!p||!markers.has(selectedHunter)||fixAge(p)*1000>=KEEP){closeDetails();return;}
+ const d=describe(selectedHunter,p);
+ const reading=$('hunterReading');
+ const title=document.createElement('strong'),caption=document.createElement('small');
+ title.textContent=d.who+(d.range?' · '+d.range:'');
+ caption.textContent=(d.range?'Straight-line':watch===null?'Tap My location for distance and direction':fix?'Waiting for a fresh location from your phone':'Finding your location…')+' · '+d.when+d.accuracy;
+ reading.replaceChildren(title,caption);
  $('hunterDetails').hidden=false;
+ $('showPair').hidden=!d.range;
+ if(!d.range){clearBearing();return;}
+ const points=[[fix.lat,fix.lng],[p.lat,p.lng]];
+ if(bearingLine)bearingLine.setLatLngs(points);
+ else bearingLine=L.polyline(points,{color:'#193925',weight:4,dashArray:'8 8',interactive:false,className:'field-bearing'}).addTo(map);
 }
+$('showPair').onclick=()=>{
+ const p=locations[selectedHunter];
+ if(!freshFix()||!p||fixAge(p)*1000>=KEEP){updateDetails();return;}
+ const bottom=Math.min(map.getSize().y/2,$('mapNotes').offsetHeight+112);
+ map.fitBounds([[fix.lat,fix.lng],[p.lat,p.lng]],{maxZoom:18,paddingTopLeft:[54,54],paddingBottomRight:[54,bottom],animate:false});
+};
 function selectHunter(id){
  const p=locations[id];
- if(!joined||!p||fixAge(p)*1000>KEEP)return;
- selectedHunter=id;
- map.setView([p.lat,p.lng],16);
+ if(!joined||!p||fixAge(p)*1000>=KEEP)return;
+ selectedHunter=id;autoFit=false;userMoved=true;
+ showTools(null);$('joinedCard').hidden=true;
+ map.invalidateSize({pan:false});
+ map.setView([p.lat,p.lng],16,{animate:false});
  if(watch===null)detailOnlyGPS=startGPS();
- updateDetails();
+ updateDetails();scheduleLayout();
 }
 // live: fresh GPS fix. active: still sharing (heartbeat arriving) but GPS hasn't changed. last: last known spot.
 function describe(id,p,names){
@@ -467,18 +566,91 @@ function describe(id,p,names){
  const age=fixAge(p), recv=receivedAge(p);
  const state=!connected||recv*1000>ACTIVE?'last':measured&&age*1000<LIVE?'live':'active';
  let who=String(p.name||'Hunter');
- if(names.get(who)>1)who+=' ('+String(id).slice(0,3)+')';
- const when=state==='last'?'last seen '+ago(Math.min(age,recv)*1000)+' ago':'updated '+ago(age*1000)+' ago';
- const short=state==='last'?'last '+ago(Math.min(age,recv)*1000):ago(age*1000);
- const accuracy=Number.isFinite(p.accuracy)&&p.accuracy>100?' · rough spot':'';
- let bearing='';
- if(freshFix()){const meters=L.latLng(fix).distanceTo(p);bearing=meters<=fix.accuracy+(Number.isFinite(p.accuracy)?p.accuracy:0)?'very close':Math.round(meters/0.9144).toLocaleString()+' yd '+compassDirection(fix,p);}
- return {state,who,when,label:who+' · '+(bearing?bearing+' · ':'')+when+accuracy,tip:who+' · '+short};
+ const duplicate=names?names.get(who)>1:[...markers.keys()].some(key=>key!==id&&locations[key]?.name===who);
+ if(duplicate)who+=' ('+String(id).slice(0,3)+')';
+ // A heartbeat updates connectivity, never the age of the actual GPS measurement.
+ const elapsed=ago(age*1000);
+ const when=!measured?(state==='last'?'Last known · ':'')+'GPS fix age unknown':
+  (state==='last'?'Last known · ':state==='live'?'Live · ':'GPS fix · ')+elapsed+' ago';
+ const short=!measured?'GPS fix age unknown':(state==='last'?'last ':state==='active'?'fix ':'')+elapsed;
+ const accuracy=Number.isFinite(p.accuracy)&&p.accuracy>100?' · Rough spot':'';
+ const {meters,text}=rangeTo(p);
+ return {state,who,when,accuracy,meters,range:text,tip:who+' · '+short};
 }
 function hunterIcon(id,p,state){
  const dot=document.createElement('span');
  dot.className='hunter-dot '+state; dot.style.background=colorFor(id); dot.textContent=initials(p.name);
- return L.divIcon({className:'hunter-icon',html:dot,iconSize:[30,30],iconAnchor:[15,15],tooltipAnchor:[0,-15]});
+ return L.divIcon({className:'hunter-icon',html:dot,iconSize:[44,44],iconAnchor:[22,22],tooltipAnchor:[0,0]});
+}
+// Layout uses projected screen pixels only. The shared coordinates and line endpoints never move.
+let layoutFrame=0;
+function scheduleLayout(){
+ if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;layoutHunters();});
+}
+map.on('moveend zoomend resize',scheduleLayout);
+$('allHunters').onclick=()=>{nearby=null;render();};
+function openPin(id,m){
+ if(!m.party){selectHunter(id);return;}
+ closeDetails();
+ nearby=new Set(m.party);
+ showTools('huntersTool');
+}
+function layoutHunters(){
+ if(!joined)return;
+ const size=map.getSize(),occupied=[],groups=[];
+ const point=m=>map.latLngToContainerPoint(m.getLatLng());
+ const inside=p=>p.x>=0&&p.y>=0&&p.x<size.x&&p.y<size.y;
+ const mine=ownMarker&&point(ownMarker);
+ if(mine&&inside(mine))occupied.push([mine.x-20,mine.y-42,mine.x+20,mine.y+12]);
+ const pins=[...markers].sort(([a],[b])=>Number(b===selectedHunter)-Number(a===selectedHunter));
+ for(const [id,m] of pins){
+  const el=m.getElement(),label=m.getTooltip()?.getElement();
+  if(!el||!label)continue;
+  const at=point(m),picked=id===selectedHunter;
+  m.party=null;
+  el.querySelector('.hunter-total')?.remove();
+  el.classList.remove('grouped');el.classList.toggle('picked',picked);
+  el.style.translate='';el.classList.remove('shifted');el.hidden=false;label.style.visibility='hidden';
+  m.setZIndexOffset(picked?2000:0);
+  el.title=String(locations[id]?.name||'Hunter');
+  if(!inside(at))continue;
+  const near=groups.find(g=>!g.picked&&Math.abs(at.x-g.at.x)<44&&Math.abs(at.y-g.at.y)<44);
+  if(near){near.ids.push(id);el.hidden=true;continue;}
+  groups.push({at,id,m,el,label,picked,ids:[id]});
+ }
+ const free=box=>!occupied.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]);
+ for(const g of groups){
+  const {el,at,ids,m}=g;
+  if(ids.length>1){
+   m.party=ids;
+   const count=document.createElement('span');count.className='hunter-total';count.textContent=ids.length;
+   el.classList.add('grouped');el.append(count);el.title='Show '+ids.length+' nearby hunters';
+  }
+  // Offset the tap target if it covers You or the selected friend.
+  for(const [dx,dy] of [[0,0],[46,0],[-46,0],[0,46],[0,-46]]){
+   const x=at.x+dx,y=at.y+dy,box=[x-22,y-22,x+22,y+22];
+   if(x<21||x>size.x-21||y<21||y>size.y-21||!free(box))continue;
+   if(dx||dy){
+    el.style.translate=dx+'px '+dy+'px';
+    el.classList.add('shifted');
+    el.style.setProperty('--pin-angle',Math.atan2(-dy,-dx)+'rad');
+   }
+   g.anchor={x,y};occupied.push(box);break;
+  }
+ }
+ for(const {at,anchor=at,label,ids,picked} of groups){
+  if(ids.length>1)continue;
+  label.style.translate='';
+  const w=label.offsetWidth/2,h=label.offsetHeight/2;
+  for(const [dx,dy] of [[0,-24-h],[0,24+h],[24+w,0],[-24-w,0]]){
+   const x=Math.max(w+2,Math.min(size.x-w-2,anchor.x+dx)),y=anchor.y+dy;
+   const box=[x-w-2,y-h-2,x+w+2,y+h+2];
+   if(y-h<0||y+h>size.y||!free(box))continue;
+   label.style.translate=(x-at.x)+'px '+(y-at.y)+'px';
+   label.style.zIndex=picked?'1000':'';label.style.visibility='visible';
+   occupied.push(box);break;
+  }
+ }
 }
 function render(){
  if(!joined)return;
@@ -486,7 +658,7 @@ function render(){
  for(const p of Object.values(locations||{}))if(p&&p.name)names.set(String(p.name),(names.get(String(p.name))||0)+1);
  for(const [id,p] of Object.entries(locations||{})){
   if(id===uid||!p||!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||!Number.isFinite(p.updatedAt))continue;
-  if(fixAge(p)*1000>KEEP){
+  if(fixAge(p)*1000>=KEEP){
    // Expired records: hide, and let any member tidy them away (allowed by the rules after 6 hours).
    if(mode!=='demo'&&connected&&receivedAge(p)*1000>KEEP&&Date.now()>=(cleaned.get(id)||0)){
     cleaned.set(id,Date.now()+60000);
@@ -498,29 +670,35 @@ function render(){
   const d=describe(id,p,names);
   seen.add(id); let marker=markers.get(id);
   if(!seenHunters.has(id)){seenHunters.add(id);autoFit=true;}
-  if(!marker){marker=L.marker([p.lat,p.lng],{icon:hunterIcon(id,p,d.state),keyboard:false,title:d.who});marker.on('click',()=>selectHunter(id));marker.addTo(map);marker.bindTooltip(safeText(d.tip),{interactive:true,permanent:true,direction:'top',className:'hunter-label'});marker.hunterKey=null;markers.set(id,marker);}
+  if(!marker){marker=L.marker([p.lat,p.lng],{icon:hunterIcon(id,p,d.state),keyboard:false,title:d.who});marker.on('click',()=>openPin(id,marker));marker.addTo(map);marker.bindTooltip(safeText(d.tip),{interactive:true,permanent:true,direction:'center',className:'hunter-label'});marker.hunterKey=null;markers.set(id,marker);}
   const key=d.state+'|'+p.name;
   if(marker.hunterKey!==key){marker.setIcon(hunterIcon(id,p,d.state));marker.hunterKey=key;}
-  marker.setLatLng([p.lat,p.lng]);marker.setOpacity(d.state==='last'?0.6:1);marker.setTooltipContent(safeText(d.tip));
+  marker.setLatLng([p.lat,p.lng]);marker.setOpacity(d.state==='last'?0.82:1);marker.setTooltipContent(safeText(d.tip));
   rows.push({id,d,age:fixAge(p)});
  }
  for(const [id,m] of markers){if(!seen.has(id)){m.remove();markers.delete(id);}}
  // Update the list in place so focus and screen-reader position survive refreshes.
- rows.sort((a,b)=>(a.d.state==='last')-(b.d.state==='last')||a.age-b.age);
+ const rank={live:0,active:1,last:2};
+ rows.sort((a,b)=>rank[a.d.state]-rank[b.d.state]||a.d.meters-b.d.meters||a.age-b.age);
+ if(nearby&&!rows.some(r=>nearby.has(r.id)))nearby=null;
+ $('allHunters').hidden=!nearby;
+ $('hunterCount').textContent=nearby?'Nearby hunters':('Hunters · '+rows.length+' on map');
+ scheduleLayout();
  for(const el of [...list.children])if(!el.dataset.id||!seen.has(el.dataset.id))el.remove();
  questionMembers=rows.map(({id,d,age})=>{
   const p=locations[id];
-  const ageText=Number.isFinite(p.measuredAt)
-    ? (d.state==='last'?'Last known fix '+ago(age*1000)+' ago':d.when)
-    : (d.state==='last'?'Last known · ':'')+d.when+' (GPS fix age unknown)';
+  const ageText=d.when;
   return {...p,key:'person:'+id,name:String(p.name||'Hunter'),label:d.who,person:true,age:ageText};
  });
  questions.render();
  rows.forEach(({id,d},i)=>{
   let b=list.querySelector('[data-id="'+CSS.escape(id)+'"]');
-  if(!b){b=document.createElement('button');b.dataset.id=id;b.type='button';b.onclick=()=>selectHunter(id);const sw=document.createElement('span');sw.className='swatch';sw.setAttribute('aria-hidden','true');b.append(sw,document.createElement('span'));}
+  if(!b){b=document.createElement('button');b.dataset.id=id;b.type='button';b.onclick=()=>selectHunter(id);const sw=document.createElement('span');sw.className='swatch';sw.setAttribute('aria-hidden','true');b.append(sw,document.createElement('strong'),document.createElement('span'),document.createElement('small'));b.children[2].className='range';}
   b.firstChild.style.background=colorFor(id);b.firstChild.textContent=initials(locations[id].name);
-  if(b.lastChild.textContent!==d.label)b.lastChild.textContent=d.label;
+  b.hidden=!!nearby&&!nearby.has(id);
+  b.children[1].textContent=d.who;
+  b.children[2].textContent=d.range;
+  b.lastChild.textContent=d.when+d.accuracy;
   b.className=d.state;
   if(list.children[i]!==b)list.insertBefore(b,list.children[i]||null);
  });
@@ -546,7 +724,7 @@ function render(){
 }
 // Plain answer to "who can see me?" in the Hunters list.
 function whoSees(names){
- const me=sharing?'You are sharing now, so they can see your latest spot.':'Sharing is off. Other phones may still have your last shared spot on their offline map.';
+ const me=sharing?(!connected||sharingPaused?'Updates are paused. They may see your last shared spot.':'You are sharing now, so they can see your latest spot.'):'Sharing is off. Other phones may still have your last shared spot on their offline map.';
  const others=names.length?' On the map now: '+names.join(', ')+'.':'';
  let text='Everyone who has this group\'s password and opens HuntLinq. '+me+others;
  if(mode==='demo')text='This is a demo with made-up hunters. Nobody can see you, and nothing leaves this phone.';
@@ -565,6 +743,7 @@ function cacheLastKnown(rows){
 }
 $('fitAll').onclick=()=>showEveryone(true);
 function openMap(){
+ pendingRemoval=false;removalFailed=false;removedUntil=0;
  status('Sharing off');
  autoFit=true;userMoved=false;seenHunters.clear();$('resumeCard').hidden=true;$('joinedCard').hidden=true;
  showTools(null); joined=true; for(const s of SCREENS)$(s).hidden=true; $('app').hidden=false; $('error').textContent=''; connection(); updateSharing();
@@ -577,6 +756,7 @@ function openMap(){
  const g=group?.g;
  unsubscribe=onValue(ref(db,base()+'locations'),s=>{haveSnapshot=true;locations=s.val()||{};render()},e=>{
   if(mode==='group'){
+   if(group?.g===g){locations={};render();}
    if(!isDenied(e)||group?.g!==g){groupLost(g,e);return;}
    // The map can be refused a moment before the news that the group turned on its password (or removed this phone) arrives. Give it a moment.
    setTimeout(()=>{if(mode!=='group'||group?.g!==g)return;if(groupInfo?.lock&&roster[uid])lockOut();else groupLost(g,e);},2500);
@@ -634,7 +814,7 @@ function onPosition(p,generation){
  gpsWeak=false;
  if(!ownMarker){circle=L.circle([lat,lng],{radius:accuracy,color:'#1683ff',weight:1,fillOpacity:.12}).addTo(map);ownMarker=L.circleMarker([lat,lng],{radius:8,color:'#fff',weight:3,fillColor:'#1683ff',fillOpacity:1}).addTo(map).bindTooltip('You',{permanent:true,direction:'top',className:'hunter-label'});if(selectedHunter===null&&!questionGPS){if(markers.size&&!userMoved)showEveryone(false);else map.setView([lat,lng],16);}}
  else{ownMarker.setLatLng([lat,lng]);circle.setLatLng([lat,lng]).setRadius(accuracy);}
- updateDetails();questions.render();wind.update(lat,lng);
+ render();wind.update(lat,lng);
  if(!sharing)status('Sharing off'+(accuracy>100?' · rough location':''));
  else if(!connected)status('Offline · sends when signal returns');
  void publishFix();
@@ -700,13 +880,13 @@ async function publishFix(){
  try{
   await set(ownRef(),{name,lat:sample.lat,lng:sample.lng,accuracy:sample.accuracy,measuredAt:sample.measuredAt,updatedAt:serverTimestamp()});
   if(generation===epoch&&gpsGeneration===watchGeneration&&sharing&&connected){
-   lastFixSent=sample.time;lastSentOk=Date.now();rememberSharing();
+   sendFailed=false;lastFixSent=sample.time;lastSentOk=Date.now();rememberSharing();
    if(Date.now()-sample.time<=LIVE)status('Sharing live'+(sample.accuracy>100?' · rough location':''));
    else status(staleText(sample.time));
   }
  }catch(e){
   if(mode==='group'&&isDenied(e)&&groupInfo?.lock){lockOut();return;}
-  if(generation===epoch&&gpsGeneration===watchGeneration)status('Couldn\'t send your location · check signal');}
+  if(generation===epoch&&gpsGeneration===watchGeneration){sendFailed=true;status('Couldn\'t send your location · check signal');}}
  finally{writing=false;}
 }
 const staleText=t=>'Sharing · no new GPS reading for '+ago(Date.now()-t);
@@ -717,7 +897,7 @@ function stopGPS(){
  watch=null;fix=null;gpsWeak=false;
  if(ownMarker)ownMarker.remove();
  if(circle)circle.remove();
- ownMarker=null;circle=null;updateDetails();questions.render();
+ ownMarker=null;circle=null;updateDetails();questions.render();scheduleLayout();
 }
 // Sharing intent survives a reload or the phone discarding the tab, for up to 12 hours.
 function rememberSharing(){if(uid)local.set('huntlinkSharing',{uid,g:group?.g||null,at:Date.now(),until:shareUntil});}
@@ -726,6 +906,9 @@ function stopLocally(){
  local.clear('huntlinkSharing');releaseWake();
 }
 async function stopSharing(guidance=''){
+ const wasOffline=!connected;
+ pendingRemoval=true;removalFailed=false;
+ $('notice').hidden=true;
  stopLocally();
  const stoppedUid=uid;
  local.set('huntlinkPendingStop',stoppedUid);
@@ -733,14 +916,23 @@ async function stopSharing(guidance=''){
  status(guidance||'Stopping…');
  try{
   await remove(ownRef());
-  if(epoch===generation)local.clear('huntlinkPendingStop');
-  if(epoch===generation)status(guidance||'Sharing off');
+  if(epoch!==generation)return;
+  pendingRemoval=false;
+  if(wasOffline&&!guidance){
+   removedUntil=Date.now()+5000;
+   setTimeout(paintStatus,5100);
+  }
+  local.clear('huntlinkPendingStop');
+  status(guidance||'Sharing off');
  }catch{
+  if(epoch===generation)removalFailed=true;
   if(epoch===generation)status((guidance?guidance+' ':'')+'Stopped · removal not confirmed');
  }
 }
 function startSharing(resumed=false){
+ gpsDenied=false;
  if(!startGPS())return;
+ pendingRemoval=false;removalFailed=false;sendFailed=false;removedUntil=0;
  local.clear('huntlinkPendingStop');
  // Optional auto-stop timer. A resumed share keeps the stop time chosen when it started.
  const hours=Number($('shareFor').value)||0;
@@ -783,7 +975,7 @@ $('keepAwake').onchange=()=>{local.set('huntlinkKeepAwake',$('keepAwake').checke
 // A restored tab must obtain a post-return fix.
 function pauseVisibleSharing(){
  if(!sharing||sharingPaused)return;
- sharingPaused=true;armed=false;epoch++;
+ sharingPaused=true;armed=false;lastSentOk=0;epoch++;
  stopGPS();
  status('Sharing paused');
 }
@@ -862,7 +1054,7 @@ $('logout').onclick=()=>{
  if(unsubscribe)unsubscribe();
  unsubscribe=null;locations={};
  for(const marker of markers.values())marker.remove();
- markers.clear();$('friends').replaceChildren();
+ markers.clear();clearBearing();selectedHunter=null;$('hunterDetails').hidden=true;$('friends').replaceChildren();
  uid=null;name='';$('name').value='';$('password').value='';
  $('app').hidden=true;$('login').hidden=false;
  $('error').textContent='You left on this phone. Server cleanup is pending until connected.';
@@ -954,7 +1146,7 @@ function startDemo(){
 function exitDemo(){
  if(mode!=='demo')return;
  clearInterval(demoTimer);demoTimer=null;stopLocally();
- joined=false;locations={};for(const marker of markers.values())marker.remove();markers.clear();$('friends').replaceChildren();
+ joined=false;locations={};for(const marker of markers.values())marker.remove();markers.clear();clearBearing();selectedHunter=null;$('hunterDetails').hidden=true;$('friends').replaceChildren();
  mode='legacy';$('groupLabel').hidden=true;$('demoBar').hidden=true;$('logout').querySelector('span').textContent='Leave group';
  goSolo();
 }
@@ -1157,7 +1349,7 @@ function closeGroup(){
  clearTimeout(memberTimer);$('memberNotice').hidden=true;
  locations={};roster={};groupInfo=null;rosterKey='';qrFor='';lastCache='';
  for(const marker of markers.values())marker.remove();
- markers.clear();$('friends').replaceChildren();$('memberList').replaceChildren();$('qr').replaceChildren();
+ markers.clear();clearBearing();selectedHunter=null;$('hunterDetails').hidden=true;$('friends').replaceChildren();$('memberList').replaceChildren();$('qr').replaceChildren();
  mode='legacy';group=null;$('groupLabel').hidden=true;$('groupTool').hidden=true;$('resumeCard').hidden=true;$('joinedCard').hidden=true;
  if(pendingSub)pendingSub.off();pendingSub=null;pending={};renderPending();$('leaderTools').hidden=true;unlockedFor=null;
 }
@@ -1236,7 +1428,7 @@ let rosterKey='';
 function renderRoster(){
  if(mode!=='group')return;
  const rows=Object.entries(roster).filter(([,m])=>m).sort(([,a],[,b])=>(b.role==='leader')-(a.role==='leader')||String(a.name).localeCompare(String(b.name)));
- const state=id=>{if(id===uid)return sharing?'Sharing':'Not sharing';const p=locations[id];if(!p||!Number.isFinite(p.updatedAt)||fixAge(p)*1000>KEEP)return 'Not sharing';return connected&&receivedAge(p)*1000<=ACTIVE?'Sharing':'Last spot';};
+ const state=id=>{if(id===uid)return sharing?'Sharing':'Not sharing';const p=locations[id];if(!p||!Number.isFinite(p.updatedAt)||fixAge(p)*1000>=KEEP)return 'Not sharing';return connected&&receivedAge(p)*1000<=ACTIVE&&Number.isFinite(p.measuredAt)&&fixAge(p)*1000<LIVE?'Sharing':'Last spot';};
  const key=JSON.stringify([uid,isLeader(),rows.map(([id,m])=>[id,m.name,m.role,state(id)])]);
  if(key===rosterKey)return;rosterKey=key;
  const title=group?.name||'Your group';
@@ -1314,7 +1506,7 @@ function lockOut(){
  const saved={...group,lock:true};
  joined=false;haveSnapshot=false;stopLocally();
  if(unsubscribe)unsubscribe();unsubscribe=null;unsubscribeGroup();
- locations={};for(const marker of markers.values())marker.remove();markers.clear();$('friends').replaceChildren();
+ locations={};for(const marker of markers.values())marker.remove();markers.clear();clearBearing();selectedHunter=null;$('hunterDetails').hidden=true;$('friends').replaceChildren();
  group=saved;local.set('huntlinkGroup',group);unlockedFor=null;
  showUnlock('This group now asks for its password. Ask a group leader for it.');
 }
@@ -1418,10 +1610,10 @@ const soloRedirect=!!window.huntlinqSolo;  // no group on this phone: the page i
 if(!soloRedirect){onValue(ref(db,'.info/serverTimeOffset'),s=>{offset=s.val()||0;});
 onValue(ref(db,'.info/connected'),s=>{
  connected=s.val()===true;connection();if(pendingLeave)showPendingLeave();
- if(!connected){armed=false;if(sharing){epoch++;status(sharingPaused?'Sharing paused':'Offline · updates paused');}}
+ if(!connected){armed=false;lastSentOk=0;if(sharing){epoch++;status(sharingPaused?'Sharing paused':'Offline · updates paused');}}
  else if(pendingLeave){void finishLeave();}
  else if(sharing){lastSent=0;if(!sharingPaused)status('Back online');void arm();}
- else if(joined&&!fix&&everConnected)status('Back online · sharing off');
+ else if(joined&&!fix&&everConnected&&!pendingRemoval)status('Back online · sharing off');
  if(connected)everConnected=true;
  if(connected)void finishGroupLeave();
  render();

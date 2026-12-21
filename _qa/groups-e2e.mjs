@@ -102,7 +102,7 @@ ok(true,'leader sees Dave join right away');
 await closeTools(B);
 await B.page.click('#share');
 await A.page.waitForFunction(()=>{const f=document.getElementById('friends');return f.textContent.includes('Dave');},null,{timeout:20000}).catch(()=>{});
-await openHunters(A);
+await openHunters(A);if(await A.page.isHidden('#whoSeesText'))await A.page.click('#whoSees summary');
 ok((await txt(A,'#friends')).includes('Dave'),'leader sees Dave on the map after Dave starts sharing');
 ok((await txt(A,'#whoSeesText')).includes("other member of TJ's group: Dave"),'Who can see you names the group members: '+(await txt(A,'#whoSeesText')));
 await shot(A,'05-map-hunters');
@@ -122,7 +122,7 @@ const D=await user('other',{latitude:45.0005,longitude:-115.0005,accuracy:6});
 await D.page.click('#startGroup'); await D.page.fill('#createName','Olivia'); await D.page.click('#createGo'); await D.page.waitForSelector('#shareInvite:enabled'); await D.page.click('#hostLater'); await waitMap(D);
 await closeTools(D); await D.page.click('#share');
 await D.page.waitForTimeout(4000);
-await openHunters(A);
+await openHunters(A);if(await A.page.isHidden('#whoSeesText'))await A.page.click('#whoSees summary');
 ok(!(await txt(A,'#friends')).includes('Olivia'),'group 1 never sees a hunter sharing in group 2');
 await openHunters(D);
 ok(!(await txt(D,'#friends')).includes('Dave'),'group 2 never sees group 1 hunters');
@@ -190,7 +190,7 @@ ok(await L.page.locator('#groupTool').isHidden(),'original password group opens 
 await L.page.click('#share'); await L.page.waitForTimeout(4000);
 const legacyLoc=await db('locations');
 ok(Object.values(legacyLoc||{}).some(x=>x.name==='Old Timer'),'original group shares to its own place in the database');
-await openHunters(A);
+await openHunters(A);if(await A.page.isHidden('#whoSeesText'))await A.page.click('#whoSees summary');
 ok(!(await txt(A,'#friends')).includes('Old Timer'),'a new group never sees the original group');
 
 

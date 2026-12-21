@@ -215,8 +215,8 @@ ok(await visible(B,'#joinedCard') && (await txt(B,'#joinedTitle')).includes("TJ'
 await A.page.click('#share'); await B.page.click('#joinedShare');
 await A.page.waitForFunction(()=>document.getElementById('friends').textContent.includes('Hayden'),null,{timeout:25000});
 await B.page.waitForFunction(()=>document.getElementById('friends').textContent.includes('TJ'),null,{timeout:25000});
-await A.page.waitForFunction(()=>document.querySelectorAll('.hunter-dot').length>=1&&/Hayden · .*(updated|last seen)/.test(document.getElementById('friends').textContent),null,{timeout:25000});
-await B.page.waitForFunction(()=>document.querySelectorAll('.hunter-dot').length>=1&&/TJ · .*(updated|last seen)/.test(document.getElementById('friends').textContent),null,{timeout:25000});
+await A.page.waitForFunction(()=>document.querySelectorAll('.hunter-dot').length>=1&&/Hayden.*(Live|Last known|GPS fix)/.test(document.getElementById('friends').textContent),null,{timeout:25000});
+await B.page.waitForFunction(()=>document.querySelectorAll('.hunter-dot').length>=1&&/TJ.*(Live|Last known|GPS fix)/.test(document.getElementById('friends').textContent),null,{timeout:25000});
 ok(true,'both phones show each other on the map: '+(await A.page.locator('#friends').innerText()).replace(/\s+/g,' ')+' | '+(await B.page.locator('#friends').innerText()).replace(/\s+/g,' '));
 await openHunters(A); await shot(A,'05-both-on-map');
 // Leaving the group goes back to the map with no group.

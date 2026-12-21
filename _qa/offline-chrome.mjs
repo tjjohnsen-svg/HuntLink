@@ -210,7 +210,7 @@ try {
  assert(kept>0 && served-before<total && served-before>=total-kept, 'kept '+kept+', resume fetched '+(served-before)+', total '+total);
  console.log('PASS interrupted download resumed: '+kept+' saved tiles kept, '+(served-before)+' of '+total+' fetched');
  await js("localStorage.setItem('huntlinkLastKnown',JSON.stringify({savedAt:Date.now(),hunters:[{name:'Test Hunter',lat:43.80,lng:-116.40,accuracy:5,time:Date.now()-7200000},{name:'Old',lat:43.80,lng:-116.40,time:Date.now()-8*3600000}]}));location.reload();true");
- await until("!groupOption.hidden && [...document.querySelectorAll('.leaflet-tooltip')].some(t=>t.textContent==='Test Hunter · last 2h ago')");
+ await until("!groupOption.hidden && [...document.querySelectorAll('.leaflet-tooltip')].some(t=>t.textContent==='Test Hunter · Last known · GPS fix age unknown')");
  assert(await js("![...document.querySelectorAll('.leaflet-tooltip')].some(t=>t.textContent.startsWith('Old'))"),'old hidden');
  await js("groupToggle.click();true");await until("![...document.querySelectorAll('.leaflet-tooltip')].some(t=>t.textContent.startsWith('Test Hunter'))");
  console.log('PASS cached group last-known spots shown on the offline map, expired ones hidden');

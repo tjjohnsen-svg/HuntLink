@@ -71,7 +71,7 @@ await shot(A,'01-start');
 await A.page.click('#startDemo'); await waitMap(A);
 await A.page.waitForFunction(()=>document.querySelectorAll('.hunter-dot').length===3,null,{timeout:5000});
 ok(await visible(A,'#demoBar'),'demo opens the map with a clear Demo banner');
-await openHunters(A);
+await openHunters(A);if(await A.page.isHidden('#whoSeesText'))await A.page.click('#whoSees summary');
 ok((await txt(A,'#friends')).includes('Sam (demo)') && (await txt(A,'#whoSeesText')).includes('Nobody can see you'),'demo lists made-up hunters and says nobody can see you');
 await shot(A,'02-demo-map');
 await closeTools(A); await A.page.click('#share');
@@ -120,7 +120,7 @@ ok((await txt(B,'#groupLabel'))==="Leader's group",'second phone joins the group
 await closeTools(A); await A.page.click('#share'); await closeTools(B); await B.page.click('#share');
 await A.page.waitForFunction(()=>document.querySelector('.hunter-dot')?.textContent==='ME',null,{timeout:30000}).catch(()=>{});
 await B.page.waitForFunction(()=>document.querySelector('.hunter-dot')?.textContent==='LE',null,{timeout:30000}).catch(()=>{});
-await openHunters(A); await openHunters(B);
+await openHunters(A);if(await A.page.isHidden('#whoSeesText'))await A.page.click('#whoSees summary'); await openHunters(B);
 ok((await txt(A,'#friends')).includes('Member'),'leader sees the member on the map');
 ok((await txt(B,'#friends')).includes('Leader'),'member sees the leader on the map');
 await shot(A,'05-leader-sees-member'); await shot(B,'06-member-sees-leader');

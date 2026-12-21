@@ -16,14 +16,26 @@ Run the commands from the repository root. The browser runner creates a fresh te
 
 Use `/usr/bin/python3 _qa/run.py` to run both browsers. On an X11 system with graphics issues, prefix the WebKit command with `env GDK_BACKEND=x11 WEBKIT_DISABLE_COMPOSITING_MODE=1`.
 
-The group tests cover the privacy page link, the Who can see you note in the Hunters list, the optional auto-stop sharing timer (it ends sharing on time and never resumes after it ends), sign-in (including the name helper text and that the group password is never stored on the phone), voluntary sharing, GPS freshness, peer distance and direction, pause and resume, and leaving the group. The offline tests cover area selection, cached topo and public-land boundaries, private GPS, and waypoints. Chromium also exercises interrupted downloads and verifies that the previous map survives.
+The group tests cover the privacy page link, the Who can see me disclosure in the Hunters list, the optional auto-stop sharing timer (it ends sharing on time and never resumes after it ends), sign-in (including the name helper text and that the group password is never stored on the phone), voluntary sharing, GPS freshness, peer distance and direction, pause and resume, and leaving the group. The offline tests cover area selection, cached topo and public-land boundaries, private GPS, and waypoints. Chromium also exercises interrupted downloads and verifies that the previous map survives.
 
 The rules test starts a local emulator with generated credentials. It exercises the current rules and legacy timestamp compatibility, then the per-group rules: a group can only be created by its own leader in one step, invite links and codes can be looked up but never listed, the right key is needed to join, members of one group can never read or write another group, only leaders make new codes, and leaving removes your name and spot. Browser simulations do not verify physical-phone GPS reception or a live deployment.
 
-The group tests also cover the stationary heartbeat, weak-GPS handling during timeouts, the single status bar, hunter colors, initials and distances, in-place list updates, last-known spots kept for 6 hours, the on-device cache for the offline map, and the kept-awake screen. The offline tests also cover several saved areas, tile retries, resuming an interrupted download, the group's cached spots on the offline map, and opening a pack saved by the earlier single-area version.
+The group tests also cover the stationary heartbeat, weak-GPS handling during timeouts, the persistent sharing indicator and temporary notices, hunter colors, initials and distances, in-place list updates, last-known spots kept for 6 hours, the on-device cache for the offline map, and the kept-awake screen. The offline tests also cover several saved areas, tile retries, resuming an interrupted download, the group's cached spots on the offline map, and opening a pack saved by the earlier single-area version.
 
 The emulator test copies the checkout to a temporary folder and points the copy at `127.0.0.1`, so it never writes to the production database. It runs two to five simulated phones and checks bundled Leaflet and Firebase with the CDNs blocked, the heartbeat for a hunter who isn't moving, returning after a reload (login again with the name filled in, membership dropped until the password is entered, sharing paused until then and resumed after), last-known spots after a hunter loses signal, the 6-hour cleanup rule, GPS timeouts, opening without signal (login points to the offline maps, which open without the password), a changed group password, leaving the group, and the load-failure message.
 
 If `google-chrome --dump-dom` stalls in a headless container, load `group.html` from the prepared folder in Playwright and read the page title instead.
 
 After changing any file the service worker caches (for example `public-land.js`, `offline.js` or `map-nav.css`), run `python3 _qa/sw_version.py --update`. It bumps the cache version in `sw.js` so installed phones download the new files; `run.py` fails until you do.
+
+
+### Field map acceptance checks
+
+Use the demo Firebase emulators and synthetic phones only. Run at 375 and 430 CSS px. Keep one group member stationary with a nine-minute-old measurement and a recent heartbeat. Include two nearby hunters with the same initials, a distant hunter over a mile away, a last-known spot and a spot older than six hours.
+
+1. Start sharing. Confirm the indicator only goes live after the emulator receives a fresh fix. Keep the first-use reminder open.
+2. Open Hunters. Check fresh hunters are nearest first, then older and last-known spots. Check the expired spot is absent. Tap the numbered marker and verify the filtered list and All hunters.
+3. Pick one friend. Check the list collapses, the selection takes priority over the reminder, and Show both of us frames the correct two points. Everyone should clear the selection and the line.
+4. Select the stationary hunter and disconnect the viewing phone from the database. The map, list and card should all retain the nine-minute age. Reconnect while sharing and check for a fresh acknowledged update.
+5. Disconnect again and stop sharing. The device should stop immediately and warn about the remaining spot. Reconnect and verify removal on the server and confirmation on the phone. Looking up a hunter privately should never restore sharing.
+6. Deny GPS on a fresh phone. Confirm sharing stays off and the app explains how to restore permission.

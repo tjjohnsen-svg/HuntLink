@@ -27,6 +27,9 @@ ok($('name').closest('label')?.contains($('nameHint'))&&$('nameHint').offsetPare
 const join=async pass=>{$('name').value='Tester';$('password').value=pass;$('loginForm').dispatchEvent(new Event('submit',{cancelable:true}));await flush()};
 await join('denied');ok($('app').hidden&&$('error').textContent.includes('Wrong password')&&!$('error').textContent.includes('rules'),'denied login says wrong password');
 await join('test-only');ok(!$('app').hidden&&!running&&records.length===0,'join private');
+ok(!$('joinedCard').hidden&&$('joinedShare').textContent==='Share my location','automatic prompt on original group map');
+$('joinedClose').click();offerSharing();
+ok($('joinedCard').hidden&&!running&&!sharing,'Maybe later suppresses repeat prompts without GPS');
 ok(!Object.keys(localStorage).some(k=>String(localStorage.getItem(k)).includes('test-only'))&&$('password').value==='','group password is never kept on the phone');
 ok(document.querySelector('#app h1')?.textContent.includes('HuntLinq')&&!document.body.innerText.includes('HuntLink'),'group map heading says HuntLinq');
 map.invalidateSize();const size=map.getSize();ok(size.x>200&&size.y>100,'usable map space');
@@ -292,6 +295,7 @@ ok(!sharing&&!running,'rejoin stays off');
 
 removeError='PERMISSION_DENIED';$('logout').click();await flush();ok(!pendingLeave&&!auth.currentUser&&$('error').textContent.includes('could not be confirmed'),'revoked member signed out without false confirmation');
 
+removeError=null; // End the simulated revoked membership before the next sign-in.
 // QA fixes: weak GPS, status bar, hunter identity, in-place list, last-known spots, intent and caches.
 await join('test-only');const wakeBase=wakeRequests,releaseBase=wakeReleases;
 $('share').click();sample();await flush();
@@ -330,7 +334,7 @@ $('fitAll').click();ok(map.getBounds().contains([0.002,0])&&!bearingLine&&$('hun
 ok(!$('notice').hidden||localStorage.getItem('huntlinkTipSeen'),'tip shown until dismissed');$('dismissNotice').click();ok($('notice').hidden&&localStorage.getItem('huntlinkTipSeen'),'tip dismissible');
 $('share').click();await flush();ok(!localStorage.getItem('huntlinkSharing')&&wakeReleases===releaseBase+1,'stop clears sharing intent and releases screen');
 $('share').click();sample();await flush();gpsError({code:1,message:'denied'});await flush();
-ok(!sharing&&$('status').textContent.includes('Start sharing'),'denied message names the button to tap');
+ok(!sharing&&!$('retryLocation').hidden&&retrySharing,'denied sharing offers retry');
 // Phase 0: privacy page link, who-can-see-me and the optional auto-stop timer.
 ok([...document.querySelectorAll('#login a')].some(a=>a.getAttribute('href')==='./privacy.html'&&a.textContent==='Privacy'),'login links to the privacy page');
 tick();ok($('whoSeesText').textContent.includes('Sharing is off.')&&$('whoSeesText').textContent.includes('Sam Hill'),'who can see you explains no one sees you while not sharing: '+$('whoSeesText').textContent);
@@ -353,12 +357,21 @@ $('logout').click();await flush();ok(!localStorage.getItem('huntlinkLastKnown')&
  await join('test-only');
  $('locate').click();gpsError({code:1,message:'denied'});await flush();
  const desktopHelp=$('status').textContent;
- ok(!running&&desktopHelp.includes('Location is off')&&!desktopHelp.includes('Safari Websites')&&!desktopHelp.includes('Android')&&desktopHelp.includes('browser settings')&&desktopHelp.includes('tap My location again'),'denied location on a computer gives one short step, not iPhone and Android steps: '+desktopHelp);
+ ok(!running&&desktopHelp.includes('Location is off')&&!desktopHelp.includes('Safari Websites')&&!desktopHelp.includes('Android')&&desktopHelp.includes('browser settings')&&desktopHelp.includes('privately'),'denied location on a computer gives one short step, not iPhone and Android steps: '+desktopHelp);
  Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'});
  $('locate').click();gpsError({code:1,message:'denied'});await flush();
- ok($('status').textContent.includes('On iPhone:')&&$('status').textContent.includes('While Using the App')&&!$('status').textContent.includes('On Android:'),'iPhone sees iPhone steps only');
+ ok($('status').textContent.includes('On iPhone')&&$('status').textContent.includes('while using the app')&&!$('status').textContent.includes('On Android:'),'iPhone sees iPhone steps only');
  $('share').click();await flush();gpsError({code:1,message:'denied'});await flush();
- ok(!sharing&&$('status').textContent.includes('tap Start sharing again'),'denied while sharing names Start sharing');
+ ok(!sharing&&!$('retryLocation').hidden&&$('status').textContent.includes('share with your group'),'denied sharing explains the retry action');
+ Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14; Pixel 7) Chrome/126 Mobile'});
+ $('retryLocation').click();gpsError({code:1});await flush();
+ ok(!sharing&&$('status').textContent.includes('Android')&&$('status').textContent.includes('Permissions'),'Android denial instructions and repeated denial');
+ $('retryLocation').click();sample();await flush();
+ ok(sharing&&$('retryLocation').hidden&&$('fieldState').textContent==='Sharing live','explicit retry shares after access granted');
+ $('share').click();await flush();
+ $('locate').click();gpsError({code:1});await flush();$('retryLocation').click();sample();await flush();
+ ok(running&&!sharing&&fix,'private GPS retry never starts sharing');
+ stopGPS();
  delete navigator.userAgent;
  // Stalled watch: running, but no fresh fix. Tapping My location starts a new watch.
  $('locate').click();sample();await flush();ok(running&&fix,'locate got a fix');
@@ -434,10 +447,12 @@ $('logout').click();await flush();ok(!localStorage.getItem('huntlinkLastKnown')&
  ok(!$('join').hidden&&$('joinTitle').textContent==='This invite no longer works'&&!vis($('joinName'))&&!vis($('joinGo'))&&!vis($('joinAbout'))&&vis($('joinTypeInstead'))&&$('joinBack').textContent==='Go to map'&&vis($('joinBack')),'a bad invite shows only the message, Type the password instead and Go to map');
  badInvite(false);
  ok(vis($('joinName'))&&vis($('joinAbout'))&&$('joinAbout').textContent.includes('HuntLinq shows your hunting party on a map')&&$('joinBack').textContent==='Not now','a good invite says in one line what HuntLinq is');
+ // Simulate a fresh tab session.
+ offeredInPage=false;try{sessionStorage.removeItem('huntlinqShareOffered')}catch{}
  // New joiner: one card that says what to do next.
  joinInvite={key:'AAAAA-BBBBB-CCCCC-DDDDD',g:'G1',name:"Tester's group",by:'Tester'};$('joinName').value='Joiner';
  $('joinForm').dispatchEvent(new Event('submit',{cancelable:true}));await waitReal(100);await flush();
- ok(mode==='group'&&!$('app').hidden&&!$('joinedCard').hidden&&$('joinedCard').textContent.includes("You're in Tester's group."),'a new joiner gets one card saying to tap Start sharing');
+ ok(mode==='group'&&!$('app').hidden&&!$('joinedCard').hidden&&$('joinedCard').textContent.includes("Let Tester's group see you"),'new joiner gets one group-specific sharing offer');
  ok($('connection').hidden,'no Online pill');
  $('joinedShare').click();await flush();
  ok(sharing&&$('joinedCard').hidden,'the card\'s Start sharing button starts sharing and the card goes away');

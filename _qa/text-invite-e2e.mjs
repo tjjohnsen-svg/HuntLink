@@ -52,6 +52,11 @@ const visible=(u,sel)=>u.page.locator(sel).isVisible();
 const waitMap=u=>u.page.waitForSelector('#app:not([hidden])',{timeout:15000});
 const db=p=>admin('GET',p);
 await admin('PUT','',{config:{groupPassword:PW}});
+if(process.argv.includes('--permissions')){
+ const {checkSharingPrompt}=await import('./sharing-prompt.mjs');
+ await checkSharingPrompt({APP,browser,db,ok,shot});
+ await browser.close();server.close();process.exit(fails?1:0);
+}
 const openGroupPanel=async u=>{if(await u.page.locator('#groupPanel').isHidden())await u.page.click('#groupTool');await u.page.waitForSelector('#groupPanel:not([hidden])');};
 const openHunters=async u=>{if(await u.page.locator('#friends').isHidden())await u.page.click('#huntersTool');};
 const closeTools=async u=>{for(const t of ['#groupTool','#huntersTool'])if((await u.page.locator(t).getAttribute('aria-expanded'))==='true')await u.page.click(t);};

@@ -39,3 +39,7 @@ Use the demo Firebase emulators and synthetic phones only. Run at 375 and 430 CS
 4. Select the stationary hunter and disconnect the viewing phone from the database. The map, list and card should all retain the nine-minute age. Reconnect while sharing and check for a fresh acknowledged update.
 5. Disconnect again and stop sharing. The device should stop immediately and warn about the remaining spot. Reconnect and verify removal on the server and confirmation on the phone. Looking up a hunter privately should never restore sharing.
 6. Deny GPS on a fresh phone. Confirm sharing stays off and the app explains how to restore permission.
+
+### Mobile sharing prompt
+
+Run `node _qa/text-invite-e2e.mjs --permissions` against the same demo emulators with Playwright WebKit and Chrome installed. The iPhone 13 and Pixel 7 profiles exercise tab sessions, returning hunters, denial, retries, stale WebKit permissions and private GPS. These tests use browser permission overrides with synthetic fixes. On physical phones, also verify the native location dialog after tapping Share my location, including when launched from the Home Screen.

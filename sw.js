@@ -1,6 +1,6 @@
-// Cached files hash: 79357e35109fd60f. Run python3 _qa/sw_version.py --update after changing a cached file.
+// Cached files hash: 6360d8d687b95d64. Run python3 _qa/sw_version.py --update after changing a cached file.
 const scope = self.registration.scope;
-const shell = 'huntlink-offline-topo-v31:' + scope;
+const shell = 'huntlink-offline-topo-v32:' + scope;
 const viewer = new URL('offline.html', scope).href;
 const files = ['offline.html', 'privacy.html', 'help.html', 'map-nav.css', 'offline.js', 'waypoints.js', 'assistant.js', 'wind.js', 'public-land.js', 'offline-states.json', 'vendor/leaflet/leaflet.css',
   'vendor/leaflet/leaflet.js', 'vendor/qrcode/qrcode.js',
@@ -68,6 +68,8 @@ self.addEventListener('fetch', event => {
   if (urls.has(url.href)) {
     event.respondWith(caches.open(shell).then(async cache => (await cache.match(url.href)) || fetch(request)));
   } else if (request.mode === 'navigate' && [scope, new URL('index.html', scope).href].includes(url.href)) {
+    // Only the map app falls back to saved offline maps. /about and /about/ stay on the network
+    // so GitHub Pages can serve about/index.html, and a missed load is not sent to the map.
     event.respondWith((async () => {
       try { return await fetch(request); }
       catch { return Response.redirect(viewer); }

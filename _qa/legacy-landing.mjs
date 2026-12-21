@@ -1,6 +1,6 @@
 // Landing checks in headless Chrome (no Firebase needed; Firebase requests are blocked and counted):
 // a phone that only remembers the original shared-password group (huntlinkName) lands on the solo map, with Start a group / Join a group,
-// and Join a group still offers "In the original HuntLinq group?". A phone that remembers a new-style group (huntlinkGroup) stays on the group page.
+// and Join a group still offers "Use the original group password". A phone that remembers a new-style group (huntlinkGroup) stays on the group page.
 // Run from the repository root: node _qa/legacy-landing.mjs
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -37,7 +37,7 @@ ok((await L.page.evaluate(()=>localStorage.getItem('huntlinkName')))==='TJ','the
 await L.page.click('#joinGroupLink');
 await L.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000});
 await L.page.waitForSelector('#code:not([hidden])',{timeout:15000});
-ok(await L.page.locator('#codeLegacy').isVisible() && (await L.page.locator('#codeLegacy').innerText()).includes('original HuntLinq group'),'Join a group offers "In the original HuntLinq group?"');
+ok(await L.page.locator('#codeLegacy').isVisible() && (await L.page.locator('#codeLegacy').innerText()).includes('original group password'),'Join a group offers "Use the original group password"');
 await L.page.click('#codeLegacy');
 await L.page.waitForSelector('#login:not([hidden])',{timeout:10000});
 await L.page.waitForTimeout(3000);

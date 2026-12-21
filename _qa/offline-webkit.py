@@ -39,16 +39,18 @@ def poll():
   except Exception:s=''
   busy=False
   if s!=last:print(step,repr(s[-380:]),flush=True);last=s
-  if step==0 and 'Pan to an area' in s:
-   step=10;v.evaluate_javascript("""Object.defineProperty(navigator,'geolocation',{value:{watchPosition:s=>{setTimeout(()=>s({timestamp:Date.now(),coords:{latitude:47.04,longitude:-122.90,accuracy:10}}),0);return 1;},clearWatch:()=>{}}});document.getElementById('locate').click()""",-1,None,None,None,None,None)
-  elif step==10 and 'Your location' in s and 'Washington · Outlined' in s:
+  if step==0 and 'Maps you look at' in s:
+   step=9;v.evaluate_javascript("moreTool.click()",-1,None,None,None,None,None)
+  elif step==9 and 'Pan to an area' in s:
+   step=10;v.evaluate_javascript("""Object.defineProperty(navigator,'geolocation',{value:{watchPosition:s=>{setTimeout(()=>s({timestamp:Date.now(),coords:{latitude:47.04,longitude:-122.90,accuracy:10}}),0);return 1;},clearWatch:()=>{}}});document.getElementById('locate').click();setTimeout(()=>{if(!locAsk.hidden)locAskYes.click()},300)""",-1,None,None,None,None,None)
+  elif step==10 and 'Your blue dot' in s and 'Washington · Outlined' in s:
    step=1;v.evaluate_javascript("testMap.panTo([47.03,-122.91],{animate:false});document.getElementById('locate').click();setTimeout(()=>{if(testMap.getCenter().distanceTo([47.04,-122.90])<30)document.getElementById('download').click()},400)",-1,None,None,None,None,None)
   elif step==1 and 'Washington · Saved topo' in s:
    step=2;window.remove(view);view.destroy();offline=True;view=new(base)
   elif step==2 and 'Washington · Saved topo' in s and 'tile=true' in s and 'parcels=29' in s:
    step=3
-   v.evaluate_javascript("""Object.defineProperty(navigator,'geolocation',{value:{watchPosition:s=>{setTimeout(()=>s({timestamp:Date.now(),coords:{latitude:47.04,longitude:-122.90,accuracy:10}}),0);return 1;},clearWatch:()=>{}}});document.getElementById('locate').click()""",-1,None,None,None,None,None)
-  elif step==3 and 'Fix at' in s:
+   v.evaluate_javascript("""Object.defineProperty(navigator,'geolocation',{value:{watchPosition:s=>{setTimeout(()=>s({timestamp:Date.now(),coords:{latitude:47.04,longitude:-122.90,accuracy:10}}),0);return 1;},clearWatch:()=>{}}});document.getElementById('locate').click();setTimeout(()=>{if(!locAsk.hidden)locAskYes.click()},300)""",-1,None,None,None,None,None)
+  elif step==3 and 'Your blue dot' in s:
    step=4;v.evaluate_javascript("waypoints.open=true;window.prompt=()=>'Truck';markGps.click();",-1,None,None,None,None,None)
   elif step==4 and 'Waypoint saved on this device' in s:
    step=5;window.remove(view);view.destroy();view=new(base)
@@ -57,7 +59,7 @@ def poll():
   elif step==6 and 'Truck · Use My location' in s:
    print('PASS WebKit: close/reopen offline via app root, cached topo, simulated private GPS',flush=True);passed=True;Gtk.main_quit()
   elif 'storage is unavailable' in s or 'Download incomplete.' in s:print(s,flush=True);Gtk.main_quit()
- v=view;v.evaluate_javascript("""document.body.innerText+' parcels='+document.querySelectorAll('.leaflet-publicLand-pane path').length+' tile='+Array.from(document.querySelectorAll('.leaflet-tile')).some(i=>i.naturalWidth===256&&i.src.startsWith('blob:'))""",-1,None,None,None,done,None)
+ v=view;v.evaluate_javascript("""document.body.innerText+' '+['status','gps','returnInfo','waypointHint'].map(id=>document.getElementById(id)?.textContent).join(' ')+' parcels='+document.querySelectorAll('.leaflet-publicLand-pane path').length+' tile='+Array.from(document.querySelectorAll('.leaflet-tile')).some(i=>i.naturalWidth===256&&i.src.startsWith('blob:'))""",-1,None,None,None,done,None)
  return True
 GLib.timeout_add(250,poll);GLib.timeout_add_seconds(45,lambda:(Gtk.main_quit(),False)[1]);Gtk.main();server.shutdown()
 if not passed:raise SystemExit('failed at step '+str(step))

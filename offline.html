@@ -14,7 +14,12 @@
 header,section{padding:10px 14px}header,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}h1{font-size:21px;margin:0}header a{margin-left:auto;color:#daf5d9}#map{flex:1;min-height:120px;background:#45584f}
 section{padding-bottom:max(12px,env(safe-area-inset-bottom));max-height:50vh;overflow:auto}p{margin:4px 0 8px}button{padding:10px 12px;border:0;border-radius:8px;background:#e8eee9;color:#192b23;font:600 15px system-ui;cursor:pointer}button.primary{background:#c7e79a}button:disabled{opacity:.55}#status,#gps{font-size:14px}progress{width:100%}
 #areaPick,#groupOption,#sizeOption{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0;font-size:15px}#areaList,#areaSize{font:inherit;padding:8px;max-width:100%}#groupOption input{width:22px;height:22px}#waypoints{margin:8px 0}#waypoints summary{cursor:pointer;padding:8px 0;font-weight:650}#waypoints:not([open])>summary{display:none}#waypoints select{font:inherit;max-width:100%;padding:8px;margin:6px 0}#waypointHint,#returnInfo{font-size:14px}#returnInfo:empty{display:none}
-#morePanel{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#263c30;border-radius:8px;padding:10px;margin:4px 0 8px}#morePanel>:is(label,p,#areaPick){grid-column:1/-1;margin:0}#morePanel>:is(button,a){display:flex;align-items:center;gap:8px;text-decoration:none;min-height:44px;background:#e8eee9;color:#192b23;border-radius:8px;padding:10px;font:600 15px system-ui}#morePanel>button.primary{background:#c7e79a}#morePanel svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#groupBar{display:flex;gap:8px;margin:2px 0 8px}#groupBar .btn{flex:1;display:grid;place-items:center;text-align:center;min-height:48px;border-radius:8px;background:#e8eee9;color:#192b23;text-decoration:none;font:700 17px system-ui;padding:10px}#groupBar .btn.primary{background:#c7e79a;flex:2}.note{color:#ffdf9c;font-size:14px}#groupLabel{font-size:15px;color:#daf5d9;font-weight:650;margin-left:auto}.moreNote{font-size:14px;color:#e0e9e0}
+#morePanel{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#263c30;border-radius:8px;padding:10px;margin:4px 0 8px}#morePanel>:is(label,p,#areaPick){grid-column:1/-1;margin:0}#morePanel>:is(button,a){display:flex;align-items:center;gap:8px;text-decoration:none;min-height:44px;background:#e8eee9;color:#192b23;border-radius:8px;padding:10px;font:600 15px system-ui}#morePanel>button.primary{background:#c7e79a}#morePanel svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#groupBar{display:grid;gap:8px;margin:2px 0}
+#groupBar p{font-size:14px;line-height:1.35;margin:0;color:#e0e9e0}
+#groupBar .btn{display:grid;place-items:center;min-height:48px;border-radius:8px;background:#e8eee9;color:#192b23;text-decoration:none;font:700 17px system-ui;padding:8px}
+#groupBar .btn.primary{background:#c7e79a}
+@media(max-height:740px){#groupBar{gap:5px}#groupBar .btn{min-height:44px}#groupBar p{font-size:13px}}
+.note{color:#ffdf9c;font-size:14px}#groupLabel{font-size:15px;color:#daf5d9;font-weight:650;margin-left:auto}.moreNote{font-size:14px;color:#e0e9e0}
 #locAsk{grid-area:map;align-self:center;justify-self:center;z-index:700;position:relative;margin:12px;max-width:320px;background:#263c30;border:2px solid #c7e79a;border-radius:12px;padding:14px;box-shadow:0 3px 14px #0008}#locAsk p{margin:0 0 10px}#locAskText{font-size:19px;font-weight:700}#locAsk .actions button{min-height:48px;font-size:16px}#locAsk .locAskNote{font-size:13px;color:#c9d6cb;margin:10px 0 0}
 
 /* Notices sit on the map's bottom edge as small pills: one at a time, each with a 44 px × to dismiss. */
@@ -51,17 +56,21 @@ section{padding-bottom:max(12px,env(safe-area-inset-bottom));max-height:50vh;ove
   <button id="moreTool" aria-controls="morePanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></button>
 </nav>
 <div id="map" aria-label="Topographic map"></div>
-<div id="locAsk" role="dialog" aria-labelledby="locAskText" hidden><p id="locAskText">Show where you are on the map?</p><div class="actions"><button id="locAskYes" class="primary" type="button">Show my location</button><button id="locAskNo" type="button">Not now</button></div></div>
+<div id="locAsk" role="dialog" aria-labelledby="locAskText" hidden><p id="locAskText">Show your location on the map?</p><p class="locAskNote">Only you can see it until you choose to share.</p><div class="actions"><button id="locAskYes" class="primary" type="button">Show my location</button><button id="locAskNo" type="button">Maybe later</button></div></div>
 <div id="mapNotes">
 <p id="soloNote" class="note" role="status" hidden><span class="noteText"></span><button id="dismissSoloNote" class="noteX" type="button" aria-label="Dismiss">×</button></p>
 <p id="status" role="status"><span class="noteText">Opening maps…</span><button id="dismissStatus" class="noteX" type="button" aria-label="Dismiss">×</button></p>
 <p id="storageNote" hidden><span class="noteText"></span> <button id="redownload" type="button" hidden>Download this area again</button><button id="dismissStorage" class="noteX" type="button" aria-label="Dismiss">×</button></p>
 <p id="landNote" hidden><span class="noteText"></span><button id="dismissLand" class="noteX" type="button" aria-label="Dismiss">×</button></p>
-<p id="gps" role="status"><span class="noteText"></span><button id="dismissGps" class="noteX" type="button" aria-label="Dismiss">×</button></p>
-<p id="returnInfo" role="status"><span class="noteText"></span><button id="dismissReturn" class="noteX" type="button" aria-label="Dismiss">×</button></p>
+<p id="gps" class="noteOff" role="status"><span class="noteText"></span><button id="dismissGps" class="noteX" type="button" aria-label="Dismiss">×</button></p>
+<p id="returnInfo" class="noteOff" role="status"><span class="noteText"></span><button id="dismissReturn" class="noteX" type="button" aria-label="Dismiss">×</button></p>
 </div>
 <section>
-<div id="groupBar"><a class="btn primary" id="startGroupLink" href="./#create">Start a group</a><a class="btn" id="joinGroupLink" href="./#code">Join a group</a></div>
+<div id="groupBar">
+<p>See your hunting party on the map. Your location stays private until you tap Start sharing.</p>
+<a class="btn primary" id="joinGroupLink" href="./#code">Join a group</a>
+<a class="btn" id="startGroupLink" href="./#create">Start a group</a>
+</div>
 <div id="morePanel" hidden>
 <p class="moreNote">Save a whole area for no signal: move the outlined box, then download.</p>
 <label id="sizeOption" hidden>Area size <select id="areaSize"><option value="small" selected>About 3 miles across</option><option value="large">About 6 miles across (bigger download)</option></select></label>

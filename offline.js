@@ -469,7 +469,7 @@ async function download(resume=false) {
   }
 }
 
-$('locate').onclick=()=>{
+function locatePrivately(){
   questionGPS=false;
   if (watch!==null && lastPosition && Date.now()-lastPosition.timestamp<30000) { displayPosition(lastPosition,true); return; }
   // Not running, or running without a recent fix (for example after iPhone's one-time "Allow Once" ran out): start a fresh watch.
@@ -505,17 +505,21 @@ $('delete').onclick=async()=>{
 };
 map.on('moveend',updatePlan);
 window.addEventListener('pagehide',()=>{stopGPS();controller?.abort();});
-// First open: ask in plain words whether to show the hunter on the map, instead of leaving them at a region-wide view.
-// Not shown once location is allowed or after Not now. Nothing is asked of the phone until they tap the button.
-function offerLocation() {
-  let declined=false; try { declined=localStorage.getItem('huntlinqLocAsk')==='no'; } catch {}
-  if (declined || watch!==null || !navigator.geolocation) return;
-  $('locAsk').hidden=false;
-}
-$('locAskYes').onclick=()=>{ $('locAsk').hidden=true; $('locate').click(); };
-$('locAskNo').onclick=()=>{ $('locAsk').hidden=true; try { localStorage.setItem('huntlinqLocAsk','no'); } catch {} };
-if (navigator.permissions?.query) navigator.permissions.query({name:'geolocation'}).then(r=>{ if (r.state!=='granted') offerLocation(); }).catch(offerLocation);
-else offerLocation();
+// Ask only in response to My location. Respect a previous grant on repeat taps.
+$('locate').onclick=async()=>{
+  if (watch===null && navigator.geolocation) {
+    let granted=false;
+    try { granted=(await navigator.permissions?.query({name:'geolocation'}))?.state==='granted'; } catch {}
+    if (!granted) {
+      $('locAsk').hidden=false;
+      $('locAskYes').focus();
+      return;
+    }
+  }
+  locatePrivately();
+};
+$('locAskYes').onclick=()=>{ $('locAsk').hidden=true; locatePrivately(); };
+$('locAskNo').onclick=()=>{ $('locAsk').hidden=true; $('locate').focus(); };
 // With no group yet, the buttons to start or join one sit under the map; in a group, the way back to the group map does.
 let inGroup=false, groupName='';
 try { const saved=JSON.parse(localStorage.getItem('huntlinkGroup')); inGroup=!!saved?.g; groupName=String(saved?.name||''); } catch {}
@@ -552,8 +556,6 @@ try {
   setInterval(showGroup,60000);
   if (area) showSaved(); else choose();
   map.on('moveend',()=>{ if (!viewing) try { const c=map.getCenter(); localStorage.setItem('huntlinkView',JSON.stringify([+c.lat.toFixed(5),+c.lng.toFixed(5),map.getZoom()])); } catch {} });
-  // If this phone already allowed location, show the GPS dot right away (nothing is asked and nothing leaves the phone).
-  navigator.permissions?.query({name:'geolocation'}).then(r=>{ if (r.state==='granted' && watch===null && !controller) startGPS(); }).catch(()=>{});
 } catch {
   noteText('status').textContent ='Offline storage is unavailable. Open HuntLinq online in a browser with device storage enabled and try again.';
 }

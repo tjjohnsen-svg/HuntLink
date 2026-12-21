@@ -65,8 +65,10 @@ await A.page.waitForURL(/offline\.html$/,{timeout:15000});
 await A.page.waitForFunction(()=>document.getElementById('status')?.textContent.includes('stay on this phone'),null,{timeout:15000});
 ok(await visible(A,'#map') && await visible(A,'#groupBar') && (await txt(A,'#startGroupLink'))==='Start a group' && (await txt(A,'#joinGroupLink'))==='Join a group','opening the site lands on the map with Start a group and Join a group under it');
 ok(await visible(A,'#locate') && await visible(A,'#waypointTool') && await visible(A,'#layersTool') && await visible(A,'#moreTool'),'solo map has My location, Waypoints, Topo/Satellite and More');
-await A.page.waitForFunction(()=>document.getElementById('gps').textContent.includes('Your location'),null,{timeout:15000});
-ok(true,'location already allowed on this phone: the GPS dot shows without tapping');
+ok(await A.page.isHidden('#locAsk') && await A.page.isHidden('#stopGps'),'no automatic GPS on arrival');
+await A.page.click('#locate');
+await A.page.waitForFunction(()=>document.getElementById('gps').textContent.includes('Your blue dot'),null,{timeout:15000});
+ok(true,'private GPS appears after My location');
 await shot(A,'01-solo-map');
 await A.page.click('#waypointTool');
 await A.page.click('#markGps'); await A.page.waitForFunction(()=>document.getElementById('pointList').options.length>1,null,{timeout:10000});
@@ -101,8 +103,42 @@ await A.page.click('#createdOther summary');
 await shot(A,'03-text-the-invite');
 await A.page.click('#textInvite');
 const shared=await A.page.evaluate(()=>window.shares);
-ok(shared.length===1 && shared[0].text===`Join my hunting party on HuntLinq: ${APP}#join=${pass}`,'Text the invite shares: "'+(shared[0]?.text||'')+'"');
-const link=APP+'#join='+pass;
+const link=shared[0].text.split('\n').at(-1);
+ok(shared.length===1 && shared[0].text.startsWith("TJ invited you to join TJ's group") && link===APP+'#join='+pass,'personalized invite contains the correct group link');
+await testPastedInvite();
+async function testPastedInvite(){
+ const guest=await user('friend',{latitude:45,longitude:-115,accuracy:8},{solo:true,perms:[]});
+ const page=guest.page;
+ for(const width of [375,430]){
+  await page.setViewportSize({width,height:width===375?667:850});
+  await page.waitForSelector('#locate');
+  const join=await page.locator('#joinGroupLink').boundingBox(), start=await page.locator('#startGroupLink').boundingBox();
+  ok(join.width===start.width&&join.y<start.y&&join.height>=44&&start.y+start.height<=page.viewportSize().height,'Join first and both buttons fit at '+width);
+  await shot(guest,'landing-'+width);
+ }
+ await page.click('#joinGroupLink');
+ await page.fill('#codeInput','https://huntlinq.com/');
+ await page.click('#codeGo');
+ await page.getByText(/That’s the HuntLinq homepage/).waitFor();
+ await shot(guest,'recovery');
+ await page.fill('#codeInput',shared[0].text);
+ await page.click('#codeGo');
+ await page.waitForSelector('#joinGo:enabled',{timeout:15000});
+ ok((await txt(guest,'#joinTitle')).includes("TJ's group"),'full message pasted after homepage error');
+ await page.fill('#joinName','Jamie');
+ await page.click('#joinGo');await waitMap(guest);
+ await page.click('#joinedClose');
+ ok(await page.isHidden('#joinedCard')&&await page.locator('#share').getAttribute('aria-pressed')==='false','Maybe later keeps sharing off');
+ const [group]=Object.values(await db('groups'));
+ ok(!group.locations,'joining and choosing Maybe later writes no location');
+ await guest.ctx.close();
+ const byCode=await user('code',{latitude:45,longitude:-115,accuracy:8},{url:APP+'#code',perms:[]});
+ await byCode.page.fill('#codeInput',group.info.code.toLowerCase());
+ await byCode.page.click('#codeGo');
+ await byCode.page.waitForSelector('#joinGo:enabled',{timeout:15000});
+ ok((await txt(byCode,'#joinTitle')).includes("TJ's group"),'six-character code opens the right group');
+ await byCode.ctx.close();
+}
 // Fallbacks. A phone without the share sheet opens a text message; a computer copies the link.
 async function fallback(label,agent,check){
  const F=await user(label,{latitude:45,longitude:-115,accuracy:8},{url:APP+'#create',perms:['geolocation','clipboard-read','clipboard-write'],init:new Function(`delete navigator.share;Object.defineProperty(navigator,'userAgent',{get:()=>${JSON.stringify(agent)}});`)});
@@ -115,17 +151,17 @@ async function fallback(label,agent,check){
 }
 await fallback('sms-phone','Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Mobile Safari/537.36',async(F,key,navs)=>{
  const sms=navs.find(u=>u.startsWith('sms:'));
- ok(!!sms && decodeURIComponent(sms).includes('Join my hunting party on HuntLinq: '+APP+'#join='+key),'with no share sheet, a phone opens a text message with the invite');
+ ok(!!sms && decodeURIComponent(sms).includes("Fran invited you to join Fran's group") && decodeURIComponent(sms).endsWith(APP+'#join='+key),'with no share sheet, a phone opens a text message with the invite');
 });
 await fallback('copy-computer','Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',async(F,key)=>{
  const copied=await F.page.evaluate(()=>navigator.clipboard.readText());
- ok(copied===APP+'#join='+key && (await txt(F,'#inviteSent')).includes('copied'),'on a computer, the link is copied');
+ ok(copied.endsWith(APP+'#join='+key) && (await txt(F,'#inviteSent')).includes('copied'),'on a computer, the link is copied');
 });
 
 // 3. A second phone taps the link and joins with one tap after typing a name.
 const B=await user('hayden',{latitude:45.003,longitude:-115.0,accuracy:6},{url:link});
 await B.page.waitForFunction(()=>!document.getElementById('joinGo').disabled,null,{timeout:20000});
-ok((await txt(B,'#joinTitle'))==="You're invited to TJ's group",'the link opens straight on joining: '+await txt(B,'#joinTitle'));
+ok((await txt(B,'#joinTitle'))==="Join TJ's group?",'the link opens straight on joining: '+await txt(B,'#joinTitle'));
 ok(!(await visible(B,'#start')) && !(await visible(B,'#code')),'no Start screen, no password to type');
 await B.page.fill('#joinName','Hayden');
 ok((await txt(B,'#joinGo'))==='Join as Hayden','the button says who you will be');
@@ -139,7 +175,9 @@ await A.page.waitForFunction(()=>document.getElementById('memberList').textConte
 ok(true,'TJ sees Hayden in the group');
 await closeTools(A);
 // 4. Both share and see each other.
-await A.page.click('#share'); await B.page.click('#share');
+await shot(B,'welcome');
+ok(await visible(B,'#joinedCard') && (await txt(B,'#joinedTitle')).includes("TJ's group"),'private welcome names the right group');
+await A.page.click('#share'); await B.page.click('#joinedShare');
 await A.page.waitForFunction(()=>document.getElementById('friends').textContent.includes('Hayden'),null,{timeout:25000});
 await B.page.waitForFunction(()=>document.getElementById('friends').textContent.includes('TJ'),null,{timeout:25000});
 await A.page.waitForFunction(()=>document.querySelectorAll('.hunter-dot').length>=1&&/Hayden · .*(updated|last seen)/.test(document.getElementById('friends').textContent),null,{timeout:25000});
@@ -162,7 +200,7 @@ ok(true,'Casey is on the group map after one tap');
 // 6. A bad or old link: plain message, then type the password (any case, spaces instead of dashes).
 const D=await user('dana',{latitude:45.01,longitude:-115.0,accuracy:6},{url:APP+'#join=ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ'});
 await D.page.waitForFunction(()=>document.getElementById('joinTitle').textContent.includes('no longer works'),null,{timeout:20000});
-ok(await visible(D,'#joinTypeInstead') && (await txt(D,'#joinError')).includes('type the password'),'a bad link says so in plain words and offers Type the password instead');
+ok(await visible(D,'#joinTypeInstead') && (await txt(D,'#joinError')).includes('text it again'),'a bad link says so in plain words and offers Type the password instead');
 await shot(D,'06-bad-link');
 await D.page.click('#joinTypeInstead'); await D.page.waitForSelector('#code:not([hidden])');
 await D.page.fill('#codeInput',pass.toLowerCase().replace(/-/g,'  ')); await D.page.click('#codeGo');

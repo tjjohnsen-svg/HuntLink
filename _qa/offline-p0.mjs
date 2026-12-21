@@ -174,20 +174,21 @@ await p.reload();await p.waitForTimeout(4000);
 ok(await satTiles()>0,'with no signal, the satellite area viewed earlier still shows');
 await p.screenshot({path:shots+'/17-solo-satellite-no-signal.png'});
 await ctx.setOffline(false);
-// First open with location not yet allowed: one friendly ask instead of a far-out view.
+// A new phone can explore before opting into private GPS.
 {
  const c2=await browser.newContext({...devices['Pixel 7'],geolocation:{latitude:43.615,longitude:-116.202,accuracy:8}});
  await c2.route(/services\.arcgis\.com|api\.weather\.gov/,r=>r.abort());
  const q=await c2.newPage();q.on('pageerror',e=>{console.log('PAGEERROR',e.message);fails++;});
  await q.goto(base+'offline.html');
- await q.waitForFunction(()=>!document.getElementById('locAsk').hidden,null,{timeout:15000}).catch(()=>{});
- ok(await q.evaluate(()=>{const a=document.getElementById('locAsk');return !a.hidden&&a.textContent.includes('Show where you are on the map?')&&document.getElementById('locAskYes').offsetHeight>=44;}),'first open asks Show where you are on the map? with a big button');
+ await q.waitForSelector('#locate');
+ ok(await q.isHidden('#locAsk'),'no location question on arrival');
+ await q.click('#locate');
+ await q.waitForSelector('#locAsk');
+ ok(await q.evaluate(()=>locAsk.textContent.includes('Only you')&&locAskYes.offsetHeight>=44),'private GPS explained on demand');
  await q.click('#locAskNo');
- ok(await q.evaluate(()=>document.getElementById('locAsk').hidden),'Not now closes the ask');
- await q.reload();await q.waitForTimeout(1500);
- ok(await q.evaluate(()=>document.getElementById('locAsk').hidden),'after Not now it does not ask again on reopen');
- await q.evaluate(()=>localStorage.removeItem('huntlinqLocAsk'));await q.reload();
- await q.waitForFunction(()=>!document.getElementById('locAsk').hidden,null,{timeout:15000}).catch(()=>{});
+ ok(await q.isHidden('#locAsk'),'Maybe later closes the question');
+ await q.click('#locate');
+ await q.waitForSelector('#locAsk');
  await c2.grantPermissions(['geolocation']);
  await q.click('#locAskYes');
  await q.waitForFunction(()=>document.getElementById('gps').textContent.includes('blue dot'),null,{timeout:15000}).catch(()=>{});

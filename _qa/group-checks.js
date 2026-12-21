@@ -2,7 +2,7 @@ const online=v=>listeners['.info/connected'](v), sample=(t=now)=>gps({coords:{la
 ok(document.title==='HuntLinq','login page title is HuntLinq');
 // A first visit opens on Start: start a group, join with a code, or use the original group password.
 ok(!$('start').hidden&&$('login').hidden&&$('app').hidden,'first visit opens on the Start screen');
-ok($('startGroup').textContent==='Create a group'&&$('joinWithCode').textContent==='Join a group'&&$('startDemo').textContent==='See a demo','Start offers Create a group, Join a group and See a demo');
+ok($('startGroup').textContent==='Start a group'&&$('joinWithCode').textContent==='Join a group'&&$('startDemo').textContent==='See a demo','Start offers Join a group, Start a group and See a demo');
 ok($('howGroups').textContent.includes('group password'),'Start says in one line how groups work');
 ok([...$('start').querySelectorAll('a')].some(a=>a.getAttribute('href')==='./help.html'),'Start links to Help');
 ok($('start').textContent.includes('No account needed')&&[...$('start').querySelectorAll('a')].some(a=>a.getAttribute('href')==='./privacy.html'),'Start says no account is needed and links to privacy');
@@ -11,8 +11,8 @@ ok(!$('groupNameInput')&&$('create').textContent.includes('Start a group')&&!$('
 $('create').querySelector('.back').click();ok((window.soloTo||[]).length===1,'Back goes to the map (the solo map), not a Start screen');
 ok($('textInvite').textContent==='Text the invite'&&$('createdPass').classList.contains('big')&&$('shareInvite').textContent==='Text the invite','the invite step has one big Text the invite button and the password in large type');
 ok($('joinTypeInstead')&&$('codeLegacy'),'a bad link can fall back to typing the password');
-$('joinWithCode').click();ok(!$('code').hidden&&$('codeInput').placeholder==='K7P4Q-X9M2T-R3H8W-N6BZD','Join a group asks for the group password');
-$('codeInput').value='abc';$('codeForm').dispatchEvent(new Event('submit',{cancelable:true}));await flush();ok($('codeError').textContent.includes('20 letters and numbers'),'a too-short password is caught before going online');
+$('joinWithCode').click();ok(!$('code').hidden&&$('codeInput').placeholder==='Paste an invite or enter a code','Join a group asks for the group password');
+$('codeInput').value='abc';$('codeForm').dispatchEvent(new Event('submit',{cancelable:true}));await flush();ok($('codeError').textContent.includes('ask your friend'),'a too-short password is caught before going online');
 $('code').querySelector('.back').click();
 $('useLegacy').click();ok(!$('login').hidden&&$('start').hidden,'the original group password login is still one tap away');
 ok($('groupTool').hidden,'the Group tool stays hidden for the original password group');
@@ -420,7 +420,7 @@ $('logout').click();await flush();ok(!localStorage.getItem('huntlinkLastKnown')&
  // New joiner: one card that says what to do next.
  joinInvite={key:'AAAAA-BBBBB-CCCCC-DDDDD',g:'G1',name:"Tester's group",by:'Tester'};$('joinName').value='Joiner';
  $('joinForm').dispatchEvent(new Event('submit',{cancelable:true}));await waitReal(100);await flush();
- ok(mode==='group'&&!$('app').hidden&&!$('joinedCard').hidden&&$('joinedCard').textContent.includes("You're in. Tap Start sharing so your group can see you."),'a new joiner gets one card saying to tap Start sharing');
+ ok(mode==='group'&&!$('app').hidden&&!$('joinedCard').hidden&&$('joinedCard').textContent.includes("You're in Tester's group."),'a new joiner gets one card saying to tap Start sharing');
  ok($('connection').hidden,'no Online pill');
  $('joinedShare').click();await flush();
  ok(sharing&&$('joinedCard').hidden,'the card\'s Start sharing button starts sharing and the card goes away');

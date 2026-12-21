@@ -278,7 +278,7 @@ ok((await txt(I,'#groupLabel'))==="TJ's group",'a phone that had several groups 
 ok((await I.page.evaluate(()=>JSON.parse(localStorage.getItem('huntlinkGroups')).length))===1,'and then remembers only that one');
 await I.page.click('#moreTool'); await I.page.click('#logout');
 await I.page.waitForURL(/offline\.html/,{timeout:15000});
-await I.page.click('#startGroupLink'); await I.page.waitForSelector('#create:not([hidden])'); await I.page.fill('#createName','Ivy'); await I.page.click('#createGo'); await I.page.waitForSelector('#shareInvite:enabled'); await I.page.click('#hostLater'); await waitMap(I);
+await I.page.click('#startGroupLink'); await I.page.waitForSelector('#create:not([hidden])'); await I.page.fill('#createName','Ivy'); await I.page.click('#createGo'); await I.page.waitForSelector('#shareInvite:enabled'); await I.page.click('#closeGroupPanel'); await waitMap(I);
 ok((await txt(I,'#groupLabel'))==="Ivy's group",'to change groups: Leave group, then create or join another');
 await I.page.reload(); await I.page.waitForFunction(()=>window.huntlinkReady,null,{timeout:20000}); await waitMap(I);
 ok((await txt(I,'#groupLabel'))==="Ivy's group",'a relaunch opens the group you are in');

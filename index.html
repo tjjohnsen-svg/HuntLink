@@ -92,8 +92,8 @@
 #groupPanel #hostActions{display:grid;gap:6px;padding-top:10px;border-top:1px solid #506557}
 #mapNotes #joinedCard .buttons,#groupPanel #hostActions .buttons{display:grid;grid-template-columns:1.35fr 1fr}
 #mapNotes #joinedCard button,#groupPanel #hostActions button{font-size:14px;padding:8px 4px}
-#mapNotes #statusBar.statusHelp{display:grid;gap:8px;padding:10px;border-radius:12px;max-height:45dvh;overflow:auto}
-#mapNotes #statusBar.statusHelp::before{display:none}
+#mapNotes #statusBar.statusHelp{display:grid;gap:8px;padding:10px;border-radius:12px;max-height:60dvh;overflow:auto}
+#mapNotes #statusBar.statusHelp .statusLine,#mapNotes #statusBar.statusHelp:has(#locationGuide[hidden]),#mapNotes #statusBar.statusHelp::before{display:none}
 #retryLocation,#reloadLocation{min-height:44px}
 #app:has(#hostActions:not([hidden])) #statusBar.tone-off:not(.statusHelp){display:none}
 #mapNotes #joinedCard{max-height:55dvh;overflow:auto}
@@ -164,6 +164,7 @@
 #mapNotes #hunterDetails{background:#20372af7}
 </style>
 <link rel="stylesheet" href="./map-nav.css">
+<script src="./location-guide.js"></script>
 </head>
 <body>
 <section id="start" class="screen" hidden><div class="card"><h1>🌲 HuntLinq</h1><p>See your hunting party on the map.</p><p id="startNote" class="note" role="status" hidden></p><p id="howGroups">Join with an invite link, code or group password.</p><button class="primary" id="joinWithCode" type="button">Join a group</button><button id="startGroup" type="button">Start a group</button><button id="startDemo" type="button">See a demo</button><p class="hint">No account needed. Nobody sees you until you tap Start sharing.</p><button id="startReload" type="button" hidden onclick="location.reload()">Reload</button><button id="useLegacy" class="linkish" type="button">In the original HuntLinq group? Use its password here</button><p class="startLinks"><a class="offlineLink" href="./offline.html">Map</a> · <a class="privacyLink" href="./help.html">Help</a> · <a class="privacyLink" href="./privacy.html">Privacy</a></p></div></section>
@@ -210,8 +211,7 @@ if(s)document.getElementById(s).hidden=false;})();
 <div id="notice" class="notePill" hidden><p>Keep HuntLinq open for live updates</p><button id="dismissNotice" class="noteX" type="button" aria-label="Dismiss tip">×</button></div>
 <div id="remind" class="notePill" role="status" hidden><span>Keep HuntLinq open for live updates</span><button id="dismissRemind" class="noteX" type="button" aria-label="Dismiss reminder">×</button></div>
 <div id="statusBar" class="notePill tone-off"><div class="statusLine"><span id="connection" class="pill">Connecting…</span><div><span id="status" role="status">Sharing off</span><span id="partyMapHint" hidden></span></div><button id="dismissStatus" class="noteX" type="button" aria-label="Dismiss status">×</button></div>
- <button type="button" id="retryLocation" class="primary" hidden>Try again</button>
- <button type="button" id="reloadLocation" class="primary" hidden>Reload map</button>
+ <div id="locationGuide" hidden></div>
 </div>
 
 </div>
@@ -388,20 +388,13 @@ let locations={}, markers=new Map(), busy=false;
 let sharingPaused=false, earliestFix=0;
 // gpsWanted: My location was tapped and not turned off, so the dot comes back when the page does. gpsDenied: the phone refused location.
 let gpsWanted=false, gpsDenied=false, lastGPSReturn=0;
-let retrySharing=false,refreshGPS=false;
-// One plain-English fix for "location is off", worded for the phone in hand.
-function locationHelp(forSharing){
- const ua=navigator.userAgent;
- const apple=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
- let steps='Allow location for this site in your browser settings.';
- if(apple){
-  const browser=/CriOS/.test(ua)?'Chrome':/FxiOS/.test(ua)?'Firefox':'Safari Websites';
-  steps='On iPhone or iPad, go to Settings → Privacy & Security → Location Services. Allow '+browser+' while using the app. Allow Location for HuntLinq in site settings too.';
- }else if(/Android/.test(ua)){
-  steps='On Android, turn on Location. In Chrome, tap the icon beside the address → Permissions → Location → Allow.';
- }
- return 'Location is off. '+steps+(forSharing?' Retry to share with your group.':' Retry to use GPS privately.');
-}
+let retryingLocation=false;
+const guide=createLocationGuide($('locationGuide'),share=>{
+ if(!joined||sharing||!gpsDenied)return;
+ retryingLocation=true;
+ if(share)startSharing();
+ else $('locate').click();
+},()=>joined&&!sharing&&gpsDenied&&mode==='group'&&group&&local.get('huntlinkGroup')?.g===group.g);
 let lastFixSent=null, watchGeneration=0, pendingLeave=null, finishingLeave=false;
 let haveSnapshot=false, shareUntil=0;
 let pendingRemoval=false, removalFailed=false, sendFailed=false, removedUntil=0;
@@ -462,9 +455,7 @@ function syncNotes(){
  const text=$('status').textContent;
  $('partyMapHint').hidden=mode!=='group'||!connected||text!=='Sharing off'||!$('partyMapHint').textContent;
  const help=gpsDenied&&text.startsWith('Location is off');
- $('retryLocation').hidden=!help||refreshGPS;
- $('reloadLocation').hidden=!help||!refreshGPS;
- $('retryLocation').setAttribute('aria-label',retrySharing?'Try again to share my location':'Try again to use private GPS');
+ if(!help)guide.close();
  $('statusBar').classList.toggle('statusHelp',help);
  const duplicate=/^(Sharing live|Offline · updates paused|Starting sharing|Stopping…|Back online$)/.test(text)
   ||(text==='Sharing off'&&$('partyMapHint').hidden);
@@ -488,16 +479,7 @@ new MutationObserver(syncNotes).observe($('landNotice'),{childList:true,characte
 // Keep the Everyone button and map credits above the notices at the bottom of the map.
 new ResizeObserver(()=>{const n=$('mapNotes');if(n)map.getContainer().style.setProperty('--notes-clearance',(n.offsetHeight?n.offsetHeight+30:0)+'px');}).observe($('mapNotes'));
 $('dismissStatus').onclick=()=>{
- if(gpsDenied){refreshGPS=false;status('Sharing off');return;}
  statusDismissed.add($('status').textContent);syncNotes();
-};
-$('reloadLocation').onclick=()=>{
- if(joined&&gpsDenied&&refreshGPS&&!sharing)location.reload();
-};
-$('retryLocation').onclick=()=>{
- if(!joined||sharing||!gpsDenied)return;
- if(retrySharing)startSharing();
- else $('locate').click();
 };
 $('dismissRemind').onclick=()=>{remindShown=false;syncNotes();};
 for(const el of ['resumeCard','joinedCard','memberNotice','notice','landNotice','hunterDetails','demoBar'].map($).filter(Boolean))new MutationObserver(syncNotes).observe(el,{attributes:true,attributeFilter:['hidden','class']});
@@ -784,7 +766,7 @@ function cacheLastKnown(rows){
 }
 $('fitAll').onclick=()=>showEveryone(true);
 function openMap(){
- gpsDenied=false;retrySharing=false;refreshGPS=false;
+ gpsDenied=false;retryingLocation=false;guide.close();
  pendingRemoval=false;removalFailed=false;removedUntil=0;
  status('Sharing off');
  autoFit=true;userMoved=false;seenHunters.clear();$('resumeCard').hidden=true;$('joinedCard').hidden=true;
@@ -853,7 +835,7 @@ function onPosition(p,generation){
  // A coarse network fix never replaces a recent precise one.
  if(fix&&accuracy>200&&fix.accuracy<accuracy&&p.timestamp-fix.time<COARSE)return;
  fix={lat,lng,accuracy,time:p.timestamp,measuredAt:Math.round(p.timestamp+offset)};
- gpsWeak=false;
+ retryingLocation=false;gpsWeak=false;
  if(!ownMarker){circle=L.circle([lat,lng],{radius:accuracy,color:'#1683ff',weight:1,fillOpacity:.12}).addTo(map);ownMarker=L.circleMarker([lat,lng],{radius:8,color:'#fff',weight:3,fillColor:'#1683ff',fillOpacity:1}).addTo(map).bindTooltip('You',{permanent:true,direction:'top',className:'hunter-label'});if(selectedHunter===null&&!questionGPS){if(markers.size&&!userMoved)showEveryone(false);else map.setView([lat,lng],16);}}
  else{ownMarker.setLatLng([lat,lng]);circle.setLatLng([lat,lng]).setRadius(accuracy);}
  render();wind.update(lat,lng);
@@ -875,32 +857,16 @@ function startGPS(highAccuracy=true){
  }
  return true;
 }
-// WebKit can keep rejecting requests in a tab even after Settings says Allowed.
-// Offer a user-controlled reload only for a saved group. Never retry sharing on page load.
-async function checkBlockedGPS(generation){
- if(mode!=='group'||!group||local.get('huntlinkGroup')?.g!==group.g)return;
- try{
-  const permission=await navigator.permissions?.query({name:'geolocation'});
-  if(permission?.state!=='granted'||generation!==watchGeneration||!joined||!gpsDenied||sharing||
-     !$('status').textContent.startsWith('Location is off'))return;
-  refreshGPS=true;
-  status('Location is off in this tab. Reload the map, then tap '+(retrySharing?'Start sharing':'My location')+'.');
- }catch{} // If the browser cannot report permission, keep the device instructions.
-}
 function onGPSError(e,generation){
  if(!joined||generation!==watchGeneration)return;
  if(e.code===1){
-  retrySharing=sharing;refreshGPS=false;
-  const message=locationHelp(retrySharing);
+  const share=sharing, message='Location is off';
   $('joinedCard').hidden=true;$('hostActions').hidden=true;
   gpsWanted=false;gpsDenied=true;
-  if(sharing){
-   const stopped=stopSharing(message);
-   const stoppedGeneration=watchGeneration;
-   void stopped.then(()=>checkBlockedGPS(stoppedGeneration));
-  }else{
-   stopGPS();status(message);void checkBlockedGPS(watchGeneration);
-  }
+  if(share)void stopSharing(message);
+  else{stopGPS();status(message);}
+  guide.blocked(share,retryingLocation);
+  retryingLocation=false;
   return;
  }
  // Timeouts and "position unavailable" are normal under timber or in canyons. Keep the watch running,

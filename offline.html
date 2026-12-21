@@ -41,6 +41,7 @@ section{padding-bottom:max(12px,env(safe-area-inset-bottom));max-height:50vh;ove
 #map .leaflet-bottom{bottom:calc(var(--question-clearance, 0px) + var(--notes-clearance, 0px))}
 </style>
 <link rel="stylesheet" href="./map-nav.css">
+<script src="./location-guide.js"></script>
 <script defer src="./vendor/leaflet/leaflet.js"></script>
 <script type="module" src="./offline.js"></script>
 </head>
@@ -56,6 +57,7 @@ section{padding-bottom:max(12px,env(safe-area-inset-bottom));max-height:50vh;ove
   <button id="moreTool" aria-controls="morePanel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span></button>
 </nav>
 <div id="map" aria-label="Topographic map"></div>
+<div id="locationGuide" class="soloGuide" hidden></div>
 <div id="locAsk" role="dialog" aria-labelledby="locAskText" hidden><p id="locAskText">Show your location on the map?</p><p class="locAskNote">Only you can see it until you choose to share.</p><div class="actions"><button id="locAskYes" class="primary" type="button">Show my location</button><button id="locAskNo" type="button">Maybe later</button></div></div>
 <div id="mapNotes">
 <p id="soloNote" class="note" role="status" hidden><span class="noteText"></span><button id="dismissSoloNote" class="noteX" type="button" aria-label="Dismiss">×</button></p>

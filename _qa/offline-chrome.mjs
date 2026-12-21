@@ -185,7 +185,7 @@ try {
  await until("!Array.from(pointList.options).some(o=>o.text==='Truck')");
  console.log('PASS map and GPS creation, area replacement, offline restart, center, distance/bearing, rename and delete');
  await call('Emulation.setGeolocationOverride',{latitude:46,longitude:-122,accuracy:9});await js("if(!document.getElementById('stopGps').offsetParent)locate.click();true");await until("document.getElementById('gps').textContent.includes('outside')");
- await js("document.getElementById('stopGps').click()");assert.equal(await js("document.getElementById('gps').textContent"),'GPS off.');
+ await js("document.getElementById('stopGps').click()");assert.equal(await js("document.querySelector('#gps .noteText').textContent"),'GPS off.');
  console.log('PASS closed page, offline PWA root reopened, cached topo rendered, simulated GPS inside/outside and stop');
  outage=false;await close();
  // Several saved areas, retries, resume, and the group's cached last-known spots.

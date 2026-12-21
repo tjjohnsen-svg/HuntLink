@@ -26,7 +26,7 @@ def parcels(count, lat, lng):
 
 
 def prepare(work):
-    for name in ('offline.html', 'privacy.html', 'map-nav.css', 'offline.js', 'public-land.js', 'waypoints.js', 'assistant.js', 'wind.js', 'help.html', 'sw.js',
+    for name in ('offline.html', 'privacy.html', 'map-nav.css','location-guide.js', 'offline.js', 'public-land.js', 'waypoints.js', 'assistant.js', 'wind.js', 'help.html', 'sw.js',
                  'offline-states.json', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'):
         shutil.copy(ROOT/name, work/name)
     shutil.copytree(ROOT/'vendor', work/'vendor')
@@ -78,6 +78,7 @@ def main():
             if not title or not title[1].startswith('PASS '):
                 raise SystemExit(title[1] if title else 'Group checks did not finish')
             print(title[1], flush=True)
+            subprocess.run(['node', QA/'gps-resume.mjs'], cwd=work, check=True, timeout=60)
             subprocess.run(['node', QA/'offline-chrome.mjs'], cwd=work, check=True, timeout=120)
             subprocess.run(['node', QA/'offline-p0.mjs'], cwd=work, check=True, timeout=180)
         if args.engine in ('webkit', 'both'):

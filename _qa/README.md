@@ -42,4 +42,4 @@ Use the demo Firebase emulators and synthetic phones only. Run at 375 and 430 CS
 
 ### Mobile sharing prompt
 
-Run `node _qa/text-invite-e2e.mjs --permissions` against the same demo emulators with Playwright WebKit and Chrome installed. The iPhone 13 and Pixel 7 profiles exercise tab sessions, returning hunters, denial, retries, stale WebKit permissions and private GPS. These tests use browser permission overrides with synthetic fixes. On physical phones, also verify the native location dialog after tapping Share my location, including when launched from the Home Screen.
+Run `node _qa/text-invite-e2e.mjs --permissions` against the same demo emulators with Playwright WebKit and Chrome installed. The iPhone 13 and Pixel 7 profiles exercise browser and simulated Home Screen modes, tab sessions, returning hunters, denial, return from Settings, retries, stale WebKit permissions and private GPS. These tests use browser permission overrides with synthetic fixes. On physical phones, also verify the native location dialog after tapping Share my location, including when launched from the Home Screen.

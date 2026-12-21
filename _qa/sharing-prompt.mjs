@@ -4,12 +4,20 @@ import {webkit,devices} from 'playwright';
 export async function checkSharingPrompt({APP,browser,db,ok,shot}){
  const apple=await webkit.launch();
  try{
-  for(const [os,engine,device] of [['Android',browser,'Pixel 7'],['iPhone',apple,'iPhone 13']]){
+  for(const home of [false,true])for(const [platform,engine,device] of [['Android',browser,'Pixel 7'],['iPhone',apple,'iPhone 13']]){
+   const os=platform+(home?'-Home':'');
    const {defaultBrowserType,...profile}=devices[device];
-   const phone=async granted=>{
-    const ctx=await engine.newContext({...profile,serviceWorkers:'block',permissions:granted?['geolocation']:[],
+   const phone=async (granted,serviceWorkers='block')=>{
+    const ctx=await engine.newContext({...profile,serviceWorkers,permissions:granted?['geolocation']:[],
      geolocation:{latitude:45.002,longitude:-115,accuracy:6}});
     await ctx.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+    if(home)await ctx.addInitScript(apple=>{
+     if(apple)Object.defineProperty(navigator,'standalone',{value:true});
+     else{
+      const media=window.matchMedia.bind(window);
+      window.matchMedia=q=>q==='(display-mode: standalone)'?{matches:true}:media(q);
+     }
+    },platform==='iPhone');
     await ctx.addInitScript(()=>{
      const watch=navigator.geolocation.watchPosition.bind(navigator.geolocation);
      window.requests=0;
@@ -33,6 +41,23 @@ export async function checkSharingPrompt({APP,browser,db,ok,shot}){
     return p;
    };
    const check=(x,m)=>ok(x,os+' '+m);
+   const privateCtx=await phone(false,'allow'),solo=await tab(privateCtx,APP);
+   await solo.waitForSelector('#startGroupLink');
+   await solo.tap('#locate');
+   await solo.waitForSelector('#findLocation:visible,#locAskYes:visible');
+   if(await solo.isVisible('#locAskYes'))await solo.tap('#locAskYes');
+   await solo.tap('#findLocation');
+   check(await solo.innerText('#retryLocation')==='Show my location','solo denial stays private');
+   await shot({page:solo},os+'-solo');
+   await solo.tap('#locationGuide .noteX');
+   await solo.evaluate(()=>Object.defineProperty(navigator,'permissions',{configurable:true,value:undefined}));
+   await solo.tap('#locate');await solo.tap('#locAskYes');await solo.tap('#findLocation');
+   const count=await solo.evaluate(()=>window.requests);
+   await solo.evaluate(()=>window.dispatchEvent(new Event('pageshow')));
+   check(await solo.isVisible('#retryLocation')&&await solo.evaluate(()=>window.requests)===count,'no Permissions API keeps manual retry without GPS');
+   await solo.tap('#locationGuide summary');
+   check(await solo.isVisible('#locationGuide details p'),'additional help available on demand');
+   await privateCtx.close();
    const host=await phone(true),a=await tab(host,APP);
    await a.waitForSelector('#startGroupLink');
    check(await a.evaluate(()=>window.requests===0&&document.getElementById('locAsk').hidden),'solo landing stays private');
@@ -63,14 +88,23 @@ export async function checkSharingPrompt({APP,browser,db,ok,shot}){
     const b=document.getElementById(id).getBoundingClientRect();return b.height>=44&&b.bottom<=innerHeight;
    })),'join offers both choices without requesting GPS');
    await p.tap('#joinedShare');
-   await p.waitForSelector('#retryLocation');
+   await p.waitForSelector('#findLocation');
    await shot({page:p},os+'-blocked');
-   const blocked=await p.innerText('#status');
-   check(blocked.includes(os)&&await p.getAttribute('#share','aria-pressed')==='false'&&!(await spots()).length,'denial shows device guidance and no location');
+   check(await p.isHidden('#locationSteps')&&await p.getAttribute('#share','aria-pressed')==='false'&&!(await spots()).length,'denial shows compact help and no location');
+   await p.tap('#findLocation');
+   const steps=await p.innerText('#locationSteps');
+   check(steps.includes(home?'HuntLinq':platform==='Android'?'Permissions':'Website Settings')&&await p.innerText('#retryLocation')==='Share my location','device-specific instructions and explicit share');
+   await shot({page:p},os+'-steps');
+   check(await p.evaluate(()=>{const b=document.querySelector('#retryLocation').getBoundingClientRect();return b.height>=44&&b.bottom<=innerHeight&&window.requests===1}),'reviewing steps never starts GPS and retry fits');
    await p.tap('#retryLocation');await p.waitForSelector('#retryLocation');
-   check(await p.evaluate(()=>window.requests===2)&&!(await spots()).length,'denied retry stays private');
+   check(await p.evaluate(()=>window.requests===2&&document.querySelector('#locationGuide details').open)&&!(await spots()).length,'denied retry stays private and reveals help');
    const restore=async action=>{
+    const before=await p.evaluate(()=>window.requests);
     await guest.grantPermissions(['geolocation']);
+    await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await p.waitForFunction(()=>document.querySelector('#locationGuide strong').textContent==='Location allowed');
+    check(await p.evaluate(()=>window.requests)===before&&!(await spots()).length,'return checks permission without GPS or sharing');
+    await shot({page:p},os+'-allowed');
     await p.tap('#retryLocation');
     await p.waitForFunction(()=>!document.querySelector('#reloadLocation').hidden||
      document.querySelector('#fieldState').innerText.startsWith('Sharing live')||
@@ -92,7 +126,7 @@ export async function checkSharingPrompt({APP,browser,db,ok,shot}){
    await guest.clearPermissions();await guest.grantPermissions([]);
    // Establish a previously denied permission on a fresh document.
    await p.reload();await p.waitForSelector('#app:not([hidden])');
-   await p.tap('#locate');await p.waitForSelector('#retryLocation');
+   await p.tap('#locate');await p.waitForSelector('#findLocation');
    await restore('#locate');
    await p.waitForFunction(()=>document.querySelector('#status').innerText.startsWith('Sharing off'));
    check(await p.getAttribute('#share','aria-pressed')==='false'&&!(await spots()).length,'private GPS retry never publishes');

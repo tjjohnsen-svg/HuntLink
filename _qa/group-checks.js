@@ -334,7 +334,7 @@ $('fitAll').click();ok(map.getBounds().contains([0.002,0])&&!bearingLine&&$('hun
 ok(!$('notice').hidden||localStorage.getItem('huntlinkTipSeen'),'tip shown until dismissed');$('dismissNotice').click();ok($('notice').hidden&&localStorage.getItem('huntlinkTipSeen'),'tip dismissible');
 $('share').click();await flush();ok(!localStorage.getItem('huntlinkSharing')&&wakeReleases===releaseBase+1,'stop clears sharing intent and releases screen');
 $('share').click();sample();await flush();gpsError({code:1,message:'denied'});await flush();
-ok(!sharing&&!$('retryLocation').hidden&&retrySharing,'denied sharing offers retry');
+ok(!sharing&&!$('findLocation').hidden&&$('retryLocation').hidden,'denied sharing offers retry');
 // Phase 0: privacy page link, who-can-see-me and the optional auto-stop timer.
 ok([...document.querySelectorAll('#login a')].some(a=>a.getAttribute('href')==='./privacy.html'&&a.textContent==='Privacy'),'login links to the privacy page');
 tick();ok($('whoSeesText').textContent.includes('Sharing is off.')&&$('whoSeesText').textContent.includes('Sam Hill'),'who can see you explains no one sees you while not sharing: '+$('whoSeesText').textContent);
@@ -356,20 +356,23 @@ $('logout').click();await flush();ok(!localStorage.getItem('huntlinkLastKnown')&
 {
  await join('test-only');
  $('locate').click();gpsError({code:1,message:'denied'});await flush();
- const desktopHelp=$('status').textContent;
- ok(!running&&desktopHelp.includes('Location is off')&&!desktopHelp.includes('Safari Websites')&&!desktopHelp.includes('Android')&&desktopHelp.includes('browser settings')&&desktopHelp.includes('privately'),'denied location on a computer gives one short step, not iPhone and Android steps: '+desktopHelp);
+ $('findLocation').click();
+ const desktopHelp=$('locationSteps').textContent;
+ ok(!running&&desktopHelp.includes('browser settings')&&$('retryLocation').textContent==='Show my location','desktop offers private GPS');
  Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'});
  $('locate').click();gpsError({code:1,message:'denied'});await flush();
- ok($('status').textContent.includes('On iPhone')&&$('status').textContent.includes('while using the app')&&!$('status').textContent.includes('On Android:'),'iPhone sees iPhone steps only');
+ $('findLocation').click();
+ ok($('locationSteps').textContent.includes('Website Settings')&&!$('locationSteps').textContent.includes('Android'),'iPhone sees Safari steps only');
  $('share').click();await flush();gpsError({code:1,message:'denied'});await flush();
- ok(!sharing&&!$('retryLocation').hidden&&$('status').textContent.includes('share with your group'),'denied sharing explains the retry action');
+ $('findLocation').click();
+ ok(!sharing&&!$('retryLocation').hidden&&$('retryLocation').textContent==='Share my location','denied sharing explains the retry action');
  Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14; Pixel 7) Chrome/126 Mobile'});
  $('retryLocation').click();gpsError({code:1});await flush();
- ok(!sharing&&$('status').textContent.includes('Android')&&$('status').textContent.includes('Permissions'),'Android denial instructions and repeated denial');
+ ok(!sharing&&$('locationGuide').textContent.includes('Android')&&$('locationSteps').textContent.includes('Permissions')&&$('locationGuide').querySelector('details').open,'Android denial instructions and repeated denial');
  $('retryLocation').click();sample();await flush();
- ok(sharing&&$('retryLocation').hidden&&$('fieldState').textContent==='Sharing live','explicit retry shares after access granted');
+ ok(sharing&&$('locationGuide').hidden&&$('fieldState').textContent==='Sharing live','explicit retry shares after access granted');
  $('share').click();await flush();
- $('locate').click();gpsError({code:1});await flush();$('retryLocation').click();sample();await flush();
+ $('locate').click();gpsError({code:1});await flush();$('findLocation').click();$('retryLocation').click();sample();await flush();
  ok(running&&!sharing&&fix,'private GPS retry never starts sharing');
  stopGPS();
  delete navigator.userAgent;

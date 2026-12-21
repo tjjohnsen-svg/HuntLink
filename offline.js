@@ -24,14 +24,11 @@ const MAX_AREAS = 12, STALL = 45000;
 let watch = null, generation = 0, marker, accuracyCircle, lastPosition;
 // gpsWanted: this phone's owner asked for their location and hasn't turned it off, so it comes back when the page does.
 let gpsWanted = false, gpsAccuracy = true, gpsSlowTimer = null, lastSoloResume = 0;
-// One plain-English fix for "location is off", worded for the phone in hand.
-function locationHelp(button='My location') {
-  const ua = navigator.userAgent;
-  const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  if (apple) return 'Location is off. On iPhone: Settings > Privacy & Security > Location Services, tap Safari Websites, choose While Using the App. Then tap '+button+' again.';
-  if (/Android/.test(ua)) return 'Location is off. On Android: turn on Location, then in Chrome tap the icon left of the address > Permissions > Location > Allow. Then tap '+button+' again.';
-  return 'Location is off. Allow location for this site in your browser settings, then tap '+button+' again.';
-}
+let retryingLocation=false;
+const guide=createLocationGuide($('locationGuide'),()=>{
+  retryingLocation=true;
+  locatePrivately();
+},()=>!controller);
 
 const parcels = createParcelLayer(map,L);
 // Last known group spots, cached on this phone by the group map (cleared when you leave the group).
@@ -240,6 +237,7 @@ function displayPosition(position, center) {
     : 'You are outside the downloaded area. '+point.lat.toFixed(5)+', '+point.lng.toFixed(5)+'.'+rough;
 }
 function startGPS(highAccuracy=true) {
+  guide.close();
   $('locAsk').hidden=true;
   if (!navigator.geolocation) { noteText('gps').textContent ='Location is unavailable on this device.'; return; }
   gpsWanted=true; gpsAccuracy=highAccuracy;
@@ -250,11 +248,12 @@ function startGPS(highAccuracy=true) {
   // Under timber a precise GPS fix can take a while. Say so, but keep looking.
   clearTimeout(gpsSlowTimer);
   gpsSlowTimer=setTimeout(()=>{
-    if (token===generation && !lastPosition) noteText('gps').textContent ='Still finding your location… '+'Still no location? '+locationHelp('My location').replace('Location is off. ','');
+    if (token===generation && !lastPosition) noteText('gps').textContent ='Still finding your location… Move where you can see more sky.';
   },30000);
   watch=navigator.geolocation.watchPosition(position => {
     if (token!==generation) return;
     clearTimeout(gpsSlowTimer);
+    retryingLocation=false;
     const first=!lastPosition;
     lastPosition=position;
     waypoints.setFix(position);
@@ -266,11 +265,13 @@ function startGPS(highAccuracy=true) {
     if (error.code===1) {
       gpsWanted=false;
       stopGPS();
-      noteText('gps').textContent =locationHelp('My location');
+      noteText('gps').textContent ='';
+      guide.blocked(false,retryingLocation);
+      retryingLocation=false;
       return;
     }
     // Timeouts and "position unavailable" happen under timber or in canyons. Keep the dot if there is one, and keep the watch.
-    if (lastPosition) { if (!$('gps').textContent.includes('Weak GPS')) $('gps').textContent+=' · Weak GPS, still looking.'; return; }
+    if (lastPosition) { if (!noteText('gps').textContent.includes('Weak GPS')) noteText('gps').textContent+=' · Weak GPS, still looking.'; return; }
     if (highAccuracy && !retried) {
       retried=true;
       const privateQuery=questionGPS;
@@ -510,9 +511,11 @@ window.addEventListener('pagehide',()=>{stopGPS();controller?.abort();});
 // Ask only in response to My location. Respect a previous grant on repeat taps.
 $('locate').onclick=async()=>{
   if (watch===null && navigator.geolocation) {
-    let granted=false;
-    try { granted=(await navigator.permissions?.query({name:'geolocation'}))?.state==='granted'; } catch {}
-    if (!granted) {
+    let state;
+    try { state=(await navigator.permissions?.query({name:'geolocation'}))?.state; } catch {}
+    if (state==='denied') { guide.blocked(); return; }
+    if (state!=='granted') {
+      guide.close();
       $('locAsk').hidden=false;
       $('locAskYes').focus();
       return;

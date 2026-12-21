@@ -44,9 +44,9 @@ try{
  await call('Page.enable');await call('Page.addScriptToEvaluateOnNewDocument',{source:mock});
  await call('Page.navigate',{url:base+'offline.html'});
  for(let i=0;i<100;i++){if(await js("!!document.getElementById('locate') && !!window.__gps && !document.getElementById('locate').hidden"))break;await new Promise(r=>setTimeout(r,100));}
- const gpsText=()=>js("document.getElementById('gps').textContent");
+ const gpsText=()=>js("document.querySelector('#gps .noteText').textContent");
  const live=()=>js("window.__live().length");
- await js("locate.click()");
+ await js("locate.click();true");await js("if(!locAsk.hidden)locAskYes.click();true");
  ok(await live()===1,'My location starts one watch');
  await js("__fix()");
  ok((await gpsText()).includes('Your blue dot'),'fix shows the dot: '+await gpsText());
@@ -65,11 +65,11 @@ try{
  ok(await live()===0 && (await gpsText())==='GPS off.','after Stop GPS, coming back leaves GPS off');
  // Refused location on an iPhone.
  await call('Emulation.setUserAgentOverride',{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'});
- await js("locate.click();__err(1);true");
- const denied=await gpsText();
- ok(await live()===0 && denied.includes('On iPhone:')&&denied.includes('Safari Websites')&&denied.includes('While Using the App')&&denied.includes('tap My location again'),'iPhone refusal gives iPhone steps: '+denied);
+ await js("locate.click();true");await js("if(!locAsk.hidden)locAskYes.click();__err(1);findLocation.click();true");
+ const denied=await js("locationGuide.innerText");
+ ok(await live()===0 && denied.includes('Safari')&&denied.includes('Website Settings')&&denied.includes('Show my location'),'iPhone refusal gives private Safari steps');
  await js("dispatchEvent(new PageTransitionEvent('pageshow'));true");
  ok(await live()===0,'after a refusal, coming back does not restart GPS by itself');
-} finally {socket.close();chrome.kill();server.closeAllConnections();server.close();}
+} finally {socket.close();const stopped=once(chrome,'exit');chrome.kill();await stopped;server.closeAllConnections();server.close();}
 console.log(fails?'FAILURES '+fails:'ALL PASS');
 process.exit(fails?1:0);

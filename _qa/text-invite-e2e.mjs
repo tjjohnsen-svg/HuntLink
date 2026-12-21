@@ -86,25 +86,41 @@ await A2.page.waitForURL(/offline\.html$/,{timeout:15000}); await A2.page.waitFo
 ok(authCalls(A2)===0 && dbCalls(A2)===0,'a brand new phone opening the site makes no sign-in or database requests');
 await A2.ctx.close();
 
-// 2. Start a group: name only, then one big Text the invite button.
+// 2. Start a group: name only, then one big Invite friends button.
+await A.page.setViewportSize({width:375,height:667});
 await A.page.click('#startGroupLink');
 await A.page.waitForSelector('#create:not([hidden])',{timeout:15000});
 ok(await visible(A,'#create') && !(await A.page.locator('#groupNameInput').count()) && (await A.page.locator('#createName').inputValue())==='','Start a group asks for a name only (nothing remembered yet)');
 await shot(A,'02-start-group');
 await A.page.fill('#createName','TJ'); await A.page.click('#createGo');
-await A.page.waitForSelector('#created:not([hidden])',{timeout:20000});
+await A.page.waitForSelector('#shareInvite:enabled',{timeout:20000});
 ok(authCalls(A)>0,'signing in happens only now, when the group is made');
-ok(!(await visible(A,'#createdPass')) && !(await A.page.locator('#copyPass').count()),'the password is not on show: Text the invite is the main action');
-await A.page.click('#createdOther summary');
-const pass=(await txt(A,'#createdPass')).trim();
+ok(!(await visible(A,'#groupPass')) && !(await A.page.locator('#copyPass').count()),'the password is not on show: Invite friends is the main action');
+await waitMap(A);
+await A.page.waitForSelector('#hostLater');
+await shot(A,'host-ready');
+ok(await visible(A,'#map')&&await visible(A,'#groupPanel'),'map and Invite friends appear together');
+await A.page.click('#passBox summary');
+await A.page.waitForSelector('#qr svg');
+await A.page.locator('#qr svg').scrollIntoViewIfNeeded();
+await shot(A,'host-extras');
+await A.page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>window.copied=t}}));
+await A.page.click('#copyLink');
+ok(await A.page.evaluate(()=>window.copied===document.querySelector('#inviteLink').value),'copy invite link');
+await A.page.click('#copyCode');
+ok(await A.page.evaluate(()=>window.copied===document.querySelector('#inviteCode').textContent&&window.copied.length===7),'copy valid short code');
+const pass=(await txt(A,'#groupPass')).trim();
 ok(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/.test(pass),'Other ways to invite shows the password for reading aloud');
-ok((await A.page.evaluate(()=>{const e=document.getElementById('createdPass');return parseFloat(getComputedStyle(e).fontSize)>=26&&e.scrollWidth<=e.clientWidth+1;})),'the password is large and fits on screen');
-await A.page.click('#createdOther summary');
-await shot(A,'03-text-the-invite');
-await A.page.click('#textInvite');
+ok((await A.page.evaluate(()=>{const e=document.getElementById('groupPass');return parseFloat(getComputedStyle(e).fontSize)>=18&&e.scrollWidth<=e.clientWidth+1;})),'the password is large and fits on screen');
+await A.page.click('#passBox summary');
+await A.page.evaluate(()=>{window.oldShare=navigator.share;navigator.share=async()=>{throw new DOMException('Cancel','AbortError')}});
+await A.page.click('#shareInvite');
+ok((await txt(A,'#inviteStatus')).includes('canceled'),'canceling share is recoverable');
+await A.page.evaluate(()=>navigator.share=window.oldShare);
+await A.page.click('#shareInvite');
 const shared=await A.page.evaluate(()=>window.shares);
 const link=shared[0].text.split('\n').at(-1);
-ok(shared.length===1 && shared[0].text.startsWith("TJ invited you to join TJ's group") && link===APP+'#join='+pass,'personalized invite contains the correct group link');
+ok(shared.length===1 && shared[0].text.startsWith("TJ invited you to hunt together") && link===APP+'#join='+pass,'personalized invite contains the correct group link');
 await testPastedInvite();
 async function testPastedInvite(){
  const guest=await user('friend',{latitude:45,longitude:-115,accuracy:8},{solo:true,perms:[]});
@@ -127,6 +143,20 @@ async function testPastedInvite(){
  ok((await txt(guest,'#joinTitle')).includes("TJ's group"),'full message pasted after homepage error');
  await page.fill('#joinName','Jamie');
  await page.click('#joinGo');await waitMap(guest);
+ await A.page.waitForSelector('#memberNotice:not([hidden])');
+ ok((await txt(A,'#memberNotice')).includes('Jamie joined')&&(await txt(A,'#partyHint')).includes('Jamie'),'member notice and sharing explanation');
+ await shot(A,'host-joined');
+ await A.page.click('#hostLater');
+ ok(await A.page.isHidden('#groupPanel')&&await A.page.locator('#share').getAttribute('aria-pressed')==='false','organizer Maybe later keeps sharing off');
+ await A.page.waitForSelector('#partyMapHint',{timeout:10000});
+ ok((await txt(A,'#partyMapHint')).includes('Jamie'),'map explains the missing friend marker');
+ await A.page.setViewportSize({width:430,height:900});
+ await A.page.reload();await waitMap(A);
+ await A.page.click('#groupLabel');await A.page.waitForSelector('#shareInvite:enabled');
+ await A.page.waitForFunction(()=>document.querySelector('#memberList').textContent.includes('Jamie'));
+ ok(await A.page.isHidden('#memberNotice'),'reload does not announce existing members');
+ await A.page.click('#shareInvite');
+ ok(await A.page.evaluate(l=>shares[0].text.endsWith(l),link),'same link after reopening from group name');
  await page.click('#joinedClose');
  ok(await page.isHidden('#joinedCard')&&await page.locator('#share').getAttribute('aria-pressed')==='false','Maybe later keeps sharing off');
  const [group]=Object.values(await db('groups'));
@@ -142,20 +172,25 @@ async function testPastedInvite(){
 // Fallbacks. A phone without the share sheet opens a text message; a computer copies the link.
 async function fallback(label,agent,check){
  const F=await user(label,{latitude:45,longitude:-115,accuracy:8},{url:APP+'#create',perms:['geolocation','clipboard-read','clipboard-write'],init:new Function(`delete navigator.share;Object.defineProperty(navigator,'userAgent',{get:()=>${JSON.stringify(agent)}});`)});
- await F.page.fill('#createName','Fran'); await F.page.click('#createGo'); await F.page.waitForSelector('#created:not([hidden])',{timeout:20000});
+ await F.page.fill('#createName','Fran'); await F.page.click('#createGo'); await F.page.waitForSelector('#shareInvite:enabled',{timeout:20000});
  const cdp=await F.ctx.newCDPSession(F.page); const navs=[]; await cdp.send('Page.enable'); cdp.on('Page.frameRequestedNavigation',e=>navs.push(e.url));
- const key=(await F.page.locator('#createdPass').textContent()).trim();
- await F.page.click('#textInvite'); await F.page.waitForTimeout(800);
+ const key=(await F.page.locator('#groupPass').textContent()).trim();
+ await F.page.click('#shareInvite'); await F.page.waitForTimeout(800);
  await check(F,key,navs);
+ if(label==='copy-computer'){
+  await F.page.click('#hostShare');
+  await F.page.waitForSelector('#share[aria-pressed="true"]');
+  ok(await F.page.isHidden('#groupPanel'),'explicit organizer Start sharing opens the full map');
+ }
  await F.ctx.close();
 }
 await fallback('sms-phone','Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Mobile Safari/537.36',async(F,key,navs)=>{
  const sms=navs.find(u=>u.startsWith('sms:'));
- ok(!!sms && decodeURIComponent(sms).includes("Fran invited you to join Fran's group") && decodeURIComponent(sms).endsWith(APP+'#join='+key),'with no share sheet, a phone opens a text message with the invite');
+ ok(!!sms && decodeURIComponent(sms).includes("Fran invited you to hunt together") && decodeURIComponent(sms).endsWith(APP+'#join='+key),'with no share sheet, a phone opens a text message with the invite');
 });
 await fallback('copy-computer','Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',async(F,key)=>{
  const copied=await F.page.evaluate(()=>navigator.clipboard.readText());
- ok(copied.endsWith(APP+'#join='+key) && (await txt(F,'#inviteSent')).includes('copied'),'on a computer, the link is copied');
+ ok(copied.endsWith(APP+'#join='+key) && (await txt(F,'#inviteStatus')).includes('copied'),'on a computer, the link is copied');
 });
 
 // 3. A second phone taps the link and joins with one tap after typing a name.
@@ -169,11 +204,11 @@ await shot(B,'04-join-from-link');
 await B.page.click('#joinGo'); await waitMap(B);
 ok(!(await B.page.evaluate(()=>location.hash)) && !(await B.page.evaluate(()=>history.length>0 && location.href.includes('join='))),'the key is cleared from the address bar after joining');
 ok((await B.page.evaluate(()=>localStorage.getItem('huntlinkMyName')))==='Hayden','name remembered for next time');
-await A.page.click('#createdGo'); await waitMap(A);
+await waitMap(A);
 await openGroupPanel(A);
 await A.page.waitForFunction(()=>document.getElementById('memberList').textContent.includes('Hayden'),null,{timeout:15000});
 ok(true,'TJ sees Hayden in the group');
-await closeTools(A);
+await shot(A,'host-roster');await closeTools(A);
 // 4. Both share and see each other.
 await shot(B,'welcome');
 ok(await visible(B,'#joinedCard') && (await txt(B,'#joinedTitle')).includes("TJ's group"),'private welcome names the right group');

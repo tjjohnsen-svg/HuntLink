@@ -89,14 +89,37 @@
 #joinTitle,#joinWho,#joinedTitle{overflow-wrap:anywhere}
 #mapNotes #joinedTitle{font-size:17px;font-weight:700}
 #codeError:not(:empty)+.hint{display:none}
+#app>header:has(#groupLabel:not([hidden])){padding-block:4px}
+#groupLabel{background:transparent;min-height:44px;padding:4px 0 4px 8px;text-align:right;border:0}
+#groupLabel:not(:disabled)::after{content:" ▾";color:#c7e79a}
+#app>#panel:has(#groupPanel:not([hidden])){max-height:52dvh;padding:4px max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) 6px}
+#groupPanel{width:min(100%,460px);justify-self:center;max-height:none;overflow:visible;gap:6px;padding:4px 10px 10px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+#groupPanel button{min-height:44px;padding:8px;font-size:15px}
+.partyHead{display:flex;align-items:center;justify-content:space-between}
+#groupPanel #closeGroupPanel{background:none;color:#fff;font-size:24px;min-width:44px}
+#groupPanel p:empty,#inviteCode:empty{display:none}
+#passBox{padding-top:0;border-top:0}
+#inviteExtras{display:grid;gap:10px}
+#qrBlock{text-align:center}
+#qr svg{width:min(184px,100%);height:auto;border-radius:0;margin-top:4px}
+#memberList{gap:2px}
+#memberList .who{min-width:4em}
+#memberList li{gap:4px;min-height:32px}
+#memberNotice{background:#c7e79a;color:#192b23;padding:10px 14px;border-radius:12px;overflow-wrap:anywhere;font-weight:650}
+#groupPanel #hostActions button{font-size:14px;padding-inline:4px}
+#groupPanel #hostShare{background:#daf5d9}
+#groupPanel #copyStatus{position:sticky;bottom:0;background:#192b23;padding:8px;border-radius:6px}
+#partyMapHint{display:block;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+#app:has(#panel>:not([hidden])) #partyMapHint{display:none}
+#memberNotice:not([hidden])~#statusBar.tone-off{display:none}
+#groupPanel #passBox[open]{min-width:0}
 </style>
 <link rel="stylesheet" href="./map-nav.css">
 </head>
 <body>
 <section id="start" class="screen" hidden><div class="card"><h1>🌲 HuntLinq</h1><p>See your hunting party on the map.</p><p id="startNote" class="note" role="status" hidden></p><p id="howGroups">Join with an invite link, code or group password.</p><button class="primary" id="joinWithCode" type="button">Join a group</button><button id="startGroup" type="button">Start a group</button><button id="startDemo" type="button">See a demo</button><p class="hint">No account needed. Nobody sees you until you tap Start sharing.</p><button id="startReload" type="button" hidden onclick="location.reload()">Reload</button><button id="useLegacy" class="linkish" type="button">In the original HuntLinq group? Use its password here</button><p class="startLinks"><a class="offlineLink" href="./offline.html">Map</a> · <a class="privacyLink" href="./help.html">Help</a> · <a class="privacyLink" href="./privacy.html">Privacy</a></p></div></section>
-<section id="create" class="screen" hidden><form id="createForm" method="post" action="./" autocomplete="off"><h1>Start a group</h1><label>Your name<input id="createName" maxlength="50" required autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Name on map"><small class="hint">Use any name you want — it's what your group sees on the map.</small></label><button class="primary" id="createGo" type="submit">Start group</button><p class="hint">Next you'll text an invite to your party.</p><div class="formError" id="createError" role="status"></div><button type="button" class="back">Back</button></form></section>
-<section id="created" class="screen" hidden><div class="card"><h1>Your group is ready</h1><p>Text the invite to your party. They tap the link, type their name, and they are on the map.</p><button class="primary big" id="textInvite" type="button">Text the invite</button><p id="inviteSent" class="hint" role="status"></p><details id="createdOther" class="otherWays"><summary>Other ways to invite</summary><p>Someone can't get a text? Read them the group password for <b id="createdName"></b>. They tap Join a group and type it.</p><output id="createdPass" class="groupPass big"></output></details><button id="createdGo" type="button">Open the map</button></div></section>
-<section id="code" class="screen" hidden><form id="codeForm" method="post" action="./" autocomplete="off"><h1>Join a group</h1><label>Invite link, code or group password<input id="codeInput" maxlength="1024" required autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Paste an invite or enter a code"></label><button class="primary" id="codeGo" type="submit">Continue</button><div class="formError" id="codeError" role="status"></div><p class="hint">No invite yet? Ask a friend in the group to tap Text the invite and send you the link.</p><button type="button" class="linkish" id="codeLegacy">Use the original group password</button><button type="button" class="back">Back</button></form></section>
+<section id="create" class="screen" hidden><form id="createForm" method="post" action="./" autocomplete="off"><h1>Start a group</h1><label>Your name<input id="createName" maxlength="50" required autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Name on map"><small class="hint">Use any name you want — it's what your group sees on the map.</small></label><button class="primary" id="createGo" type="submit">Start group</button><p class="hint">Next, invite friends from the map.</p><div class="formError" id="createError" role="status"></div><button type="button" class="back">Back</button></form></section>
+<section id="code" class="screen" hidden><form id="codeForm" method="post" action="./" autocomplete="off"><h1>Join a group</h1><label>Invite link, code or group password<input id="codeInput" maxlength="1024" required autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Paste an invite or enter a code"></label><button class="primary" id="codeGo" type="submit">Continue</button><div class="formError" id="codeError" role="status"></div><p class="hint">No invite yet? Ask a friend in the group to tap Invite friends and send you the link.</p><button type="button" class="linkish" id="codeLegacy">Use the original group password</button><button type="button" class="back">Back</button></form></section>
 <section id="join" class="screen" hidden><form id="joinForm" method="post" action="./" autocomplete="off"><h1 id="joinTitle">Checking your invite…</h1><p id="joinWho" class="joinField"></p><p id="joinAbout" class="joinField">HuntLinq shows your hunting party on a map, so everyone can see where the others are.</p><label class="joinField">Your name<input id="joinName" maxlength="50" required autocomplete="nickname" autocapitalize="words" spellcheck="false" placeholder="Name on map"><small class="hint">Use any name you want — it's what your group sees on the map.</small></label><button class="primary joinField" id="joinGo" type="submit" disabled>Join group</button><p class="hint joinField">Location sharing starts off.</p><div class="formError" id="joinError" role="status"></div><button type="button" id="joinTypeInstead" hidden>Type the password instead</button><button type="button" class="back" id="joinBack">Not now</button><a class="privacyLink joinField" href="./privacy.html">Privacy</a></form></section>
 <section id="waiting" class="screen" hidden><div class="card"><h1>Request sent</h1><p id="waitingWho"></p><p class="hint">You can close HuntLinq. Your request stays open, and the map opens the next time you come back after you are let in.</p><div class="formError" id="waitingError" role="status"></div><button type="button" id="cancelRequest">Cancel request</button></div></section>
 <section id="unlock" class="screen" hidden><form id="unlockForm" method="post" action="./" autocomplete="on"><h1 id="unlockTitle">Group password</h1><p id="unlockWhy">Your group leader set a lock password for this group. Type it to open the map.</p><label>Your name<input id="unlockName" name="username" autocomplete="username" readonly></label><label>Lock password<input id="unlockPass" name="password" type="password" required autocomplete="current-password" placeholder="Lock password"></label><button class="primary" id="unlockGo" type="submit">Open the group map</button><div class="formError" id="unlockError" role="status"></div><button type="button" id="unlockLeave">Leave this group</button><a class="offlineLink" href="./offline.html">Offline topo maps</a></form></section>
@@ -115,7 +138,7 @@
 if(s)document.getElementById(s).hidden=false;})();
 </script>
 <section id="app" hidden>
-<header><h1>🌲 HuntLinq</h1><span id="groupLabel" hidden></span></header>
+<header><h1>🌲 HuntLinq</h1><button id="groupLabel" type="button" aria-controls="groupPanel" aria-expanded="false" hidden></button></header>
 <nav class="map-tools" aria-label="Group map tools">
   <button id="locate"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><span>My location</span></button>
   <button id="share" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 11 7-4m-7 6 7 4"/></svg><span>Start sharing</span></button>
@@ -126,13 +149,14 @@ if(s)document.getElementById(s).hidden=false;})();
 </nav>
 <div id="map" role="region" aria-label="Group map. Use the Hunters list for each hunter's distance and direction."></div>
 <div id="mapNotes">
+<div id="memberNotice" role="status" hidden></div>
 <div id="demoBar" role="note" hidden><span>Demo · made-up hunters. Nothing is shared or saved.</span><button id="exitDemo" type="button">Exit demo</button></div>
 <div id="resumeCard" class="mapCard" role="alertdialog" aria-labelledby="resumeText" hidden><p id="resumeText"></p><div class="buttons"><button id="resumeKeep" class="primary" type="button">Keep sharing</button><button id="resumeStop" class="danger" type="button">Stop</button></div></div><div id="joinedCard" class="mapCard" role="note" hidden><p><strong id="joinedTitle"></strong></p><p>You can see hunters who are sharing. Your location is private.</p><div class="buttons"><button id="joinedShare" class="primary" type="button">Start sharing</button><button id="joinedClose" type="button">Maybe later</button></div></div>
 <div id="hunterDetails" hidden><span id="hunterReading" role="status"></span><button id="closeDetails" aria-label="Close hunter details">×</button></div>
 <div id="landPill" class="notePill landPill" hidden><div id="landNotice" role="status" hidden></div><button id="dismissLand" class="noteX" type="button" aria-label="Hide public land key">×</button></div>
 <div id="notice" class="notePill" hidden><p>Keep app open while sharing</p><button id="dismissNotice" class="noteX" type="button" aria-label="Dismiss tip">×</button></div>
 <div id="remind" class="notePill" role="status" hidden><span>Updates paused · keep app open</span><button id="dismissRemind" class="noteX" type="button" aria-label="Dismiss reminder">×</button></div>
-<div id="statusBar" class="notePill tone-off"><div class="statusLine"><span id="connection" class="pill">Connecting…</span><span id="status" role="status">Sharing off</span><button id="dismissStatus" class="noteX" type="button" aria-label="Dismiss status">×</button></div></div>
+<div id="statusBar" class="notePill tone-off"><div class="statusLine"><span id="connection" class="pill">Connecting…</span><div><span id="status" role="status">Sharing off</span><span id="partyMapHint" hidden></span></div><button id="dismissStatus" class="noteX" type="button" aria-label="Dismiss status">×</button></div></div>
 
 </div>
 <div id="panel">
@@ -146,7 +170,28 @@ if(s)document.getElementById(s).hidden=false;})();
   <a id="offlineTool" href="./offline.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zm7-3v17m6-14v17"/></svg><span>Offline maps</span></a>
 <div id="sharingOptions" hidden><label id="shareForOption">Auto-stop <select id="shareFor"><option value="0">Never, until I stop</option><option value="2">After 2 hours</option><option value="4">After 4 hours</option><option value="8">After 8 hours</option><option value="12">After 12 hours</option></select> <span id="shareUntilNote"></span></label><label id="awakeOption"><input id="keepAwake" type="checkbox" checked> Keep screen on while sharing</label></div></div></details></div>
 
-<div id="groupPanel" hidden><h2 id="inviteHeading">Invite your group</h2><p id="inviteHint"></p><div class="buttons"><button id="shareInvite" class="primary" type="button">Text the invite</button></div><details id="passBox" class="otherWays" hidden><summary>Other ways to invite</summary><p class="hint">Someone can't get a text? Read them this group password. They tap Join a group and type it.</p><output id="groupPass" class="groupPass"></output></details><div id="inviteExtras" hidden><div id="qr" role="img" aria-label="QR code for the invite link"></div><div id="inviteCode"></div><button id="copyCode" type="button">Copy code</button><button id="newCode" type="button">New code</button><input id="inviteLink" readonly aria-label="Invite link"></div><p id="inviteStatus" role="status"></p><div id="pendingBox" hidden><h2>Waiting to join</h2><ul id="pendingList"></ul></div><h2>Members</h2><ul id="memberList"></ul><details id="leaderTools" hidden><summary>Manage group</summary><label class="check" id="lockOption" hidden><input type="checkbox" id="lockToggle"> Ask for the lock password each time HuntLinq opens (turn off to remove it)</label><div id="lockSetup" hidden><input id="lockPass" type="password" autocomplete="new-password" minlength="4" maxlength="100" placeholder="Lock password (4 or more characters)" aria-label="Lock password"><button id="lockSave" type="button">Save password</button></div><button id="resetInvite" class="danger" type="button">Reset password and link</button><p class="hint">Reset stops the old password and link. People already in the group stay.</p><p id="leaderStatus" role="status"></p></details></div>
+<div id="groupPanel" hidden>
+ <div class="partyHead"><h2 id="inviteHeading">Your group</h2><button type="button" id="closeGroupPanel" aria-label="Close group">×</button></div>
+ <p id="partyHint"></p>
+ <button id="shareInvite" class="primary" type="button" disabled>Invite friends</button>
+ <p id="inviteStatus" role="status"></p>
+ <details id="passBox" class="otherWays" hidden>
+  <summary>Other ways to invite</summary>
+  <p id="inviteHint"></p>
+  <div id="inviteExtras">
+   <button type="button" id="copyLink">Copy invite link</button>
+   <input id="inviteLink" hidden readonly aria-label="Invite link">
+   <div id="qrBlock"><p>Scan to join</p><div id="qr" role="img" aria-label="QR code for the invite link"></div></div>
+   <p id="codeHelp"></p><output id="inviteCode"></output>
+   <button id="copyCode" type="button">Copy code</button><button id="newCode" type="button">New code</button>
+   <div id="passwordFallback"><p>Or enter this group password</p><output id="groupPass" class="groupPass"></output></div>
+  </div>
+  <p id="copyStatus" role="status"></p>
+ </details>
+ <div id="pendingBox" hidden><h2>Waiting to join</h2><ul id="pendingList"></ul></div>
+ <ul id="memberList" aria-label="Group members"></ul>
+ <div id="hostActions" class="buttons" hidden><button type="button" id="hostLater">Maybe later</button><button type="button" id="hostShare">Start sharing</button></div>
+ <details id="leaderTools" hidden><summary>Manage group</summary><label class="check" id="lockOption" hidden><input type="checkbox" id="lockToggle"> Ask for the lock password each time HuntLinq opens (turn off to remove it)</label><div id="lockSetup" hidden><input id="lockPass" type="password" autocomplete="new-password" minlength="4" maxlength="100" placeholder="Lock password (4 or more characters)" aria-label="Lock password"><button id="lockSave" type="button">Save password</button></div><button id="resetInvite" class="danger" type="button">Reset password and link</button><p class="hint">Reset stops the old password and link. People already in the group stay.</p><p id="leaderStatus" role="status"></p></details></div>
 <div id="hunterList" hidden><div id="whoSees" role="note"><b>Who can see you</b><p id="whoSeesText"></p></div><div id="friends"></div><button id="fitAll" type="button">Show everyone on the map</button></div>
 
 
@@ -197,10 +242,23 @@ function showTools(active) {
   $(panel).hidden=!open;
  }
  $('hunterList').hidden=$('friends').hidden;
+ const partyOpen=active==='groupTool';
+ $('groupLabel').setAttribute('aria-expanded',String(partyOpen));
+ if(partyOpen)$('joinedCard').hidden=true;
+ if(!partyOpen){
+  $('passBox').open=false;$('hostActions').hidden=true;$('leaderTools').open=false;
+  $('inviteStatus').textContent='';$('copyStatus').textContent='';
+ }else{
+  $('panel').scrollTop=0;
+  renderInvite();
+ }
 }
 for(const id of ['huntersTool','moreTool','groupTool']){
  $(id).onclick=()=>showTools($(id).getAttribute('aria-expanded')==='true'?null:id);
 }
+$('groupLabel').onclick=()=>$('groupTool').click();
+$('closeGroupPanel').onclick=$('hostLater').onclick=()=>showTools(null);
+$('hostShare').onclick=()=>{showTools(null);if(!sharing)$('share').click();};
 // One tap switches between satellite and topo; the choice is remembered on this phone.
 function setBase(name){
  const want=name==='topo'?topo:aerial, other=want===topo?aerial:topo;
@@ -297,6 +355,7 @@ function syncNotes(){
  const remind=remindShown&&!card&&!tip;
  $('remind').hidden=!remind;
  const text=$('status').textContent;
+ $('partyMapHint').hidden=mode!=='group'||!connected||text!=='Sharing off'||!$('partyMapHint').textContent;
  const help=text.startsWith('Location is off');
  $('statusBar').classList.toggle('statusHelp',help);
  const statusOK=!!text&&!statusDismissed.has(text);
@@ -320,7 +379,7 @@ $('dismissStatus').onclick=()=>{statusDismissed.add($('status').textContent);syn
 $('dismissRemind').onclick=()=>{remindShown=false;syncNotes();};
 for(const el of ['resumeCard','joinedCard','notice','landNotice','hunterDetails','demoBar'].map($).filter(Boolean))new MutationObserver(syncNotes).observe(el,{attributes:true,attributeFilter:['hidden','class']});
 function connection(){ $('connection').textContent=connected?'Online':'Offline'; $('connection').className='pill '+(connected?'on':'off'); $('connection').hidden=connected; paintStatus(); }
-function updateSharing(){ $('sharingOptions').hidden=!sharing; $('share').querySelector('span').textContent=sharing?'Stop sharing':'Start sharing'; $('share').className=sharing?'danger':'primary'; $('share').disabled=busy; $('share').setAttribute('aria-pressed',String(sharing)); }
+function updateSharing(){ if(sharing)$('hostActions').hidden=true; $('sharingOptions').hidden=!sharing; $('share').querySelector('span').textContent=sharing?'Stop sharing':'Start sharing'; $('share').className=sharing?'danger':'primary'; $('share').disabled=busy; $('share').setAttribute('aria-pressed',String(sharing)); }
 function safeText(s){const e=document.createElement('span'); e.textContent=s; return e;}
 let selectedHunter=null, detailOnlyGPS=false;
 function fixAge(p){
@@ -466,9 +525,19 @@ function render(){
   if(list.children[i]!==b)list.insertBefore(b,list.children[i]||null);
  });
  for(const [id,retryAt] of cleaned)if(Date.now()>=retryAt&&!Object.hasOwn(locations,id))cleaned.delete(id);
- if(!seen.size)list.append(safeText('No other hunters have shared in the last 6 hours.'));
+ if(!seen.size)list.append(safeText(mode==='group'?emptyParty():'No other hunters have shared in the last 6 hours.'));
  whoSees(rows.map(({d})=>d.who));
- if(mode==='group')renderRoster();
+ if(mode==='group'){
+  renderRoster();
+  const hint=!seen.size?emptyParty():sharing?'':'Your location is private. Start sharing when ready.';
+  if($('partyHint').textContent!==hint)$('partyHint').textContent=hint;
+  const mapHint=!seen.size&&roster[uid]?hint:'';
+  if($('partyMapHint').textContent!==mapHint){
+   $('partyMapHint').textContent=mapHint;
+   syncNotes();
+  }
+  if($('passBox').open&&groupInfo?.codeExp<=serverNow()&&!$('copyCode').hidden)renderInvite();
+ }
  $('fitAll').hidden=!seen.size;
  updateDetails();
  if(haveSnapshot)cacheLastKnown(rows);
@@ -800,7 +869,7 @@ $('logout').onclick=()=>{
  void finishLeave();
 };
 // ---- Groups: start a group, invite by link, QR code or 6-character code, and stay remembered on this phone. ----
-const SCREENS=['start','create','created','code','join','waiting','unlock','login'];
+const SCREENS=['start','create','code','join','waiting','unlock','login'];
 const CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LIFE=3*86400000-60000;
 const myName={get(){try{return localStorage.getItem('huntlinkMyName')||storage.get()}catch{return ''}},set(v){try{localStorage.setItem('huntlinkMyName',v)}catch{}}};
 function randomId(bytes){const a=crypto.getRandomValues(new Uint8Array(bytes));return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
@@ -850,22 +919,19 @@ $('codeLegacy').onclick=()=>$('useLegacy').onclick();
 // One text with the invite link in it. The link carries the group password, so nobody has to type it.
 function inviteText(link){
  const sender=group?.me||myName.get();
- return sender+' invited you to join '+group.name+' on HuntLinq.\nOpen our hunting map. No account or download required.\n'+link;
+ return sender+' invited you to hunt together on HuntLinq.\nTap the link and enter your name. No download required.\n'+link;
 }
 const onPhone=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
 async function sendInvite(link,statusId){
  const say=t=>{$(statusId).textContent=t;};
  if(navigator.share){
-  try{await navigator.share({text:inviteText(link)});say('');return;}
-  catch(e){if(e?.name==='AbortError')return;}
+  try{await navigator.share({text:inviteText(link)});say('Invite again anytime from Group.');return;}
+  catch(e){if(e?.name==='AbortError'){say('Invite canceled. Try again anytime.');return;}}
  }
  if(onPhone()){say('Opening your texts…');location.href='sms:?&body='+encodeURIComponent(inviteText(link));return;}
  try{await navigator.clipboard.writeText(inviteText(link));say('Invite copied. Paste it into a text to your party.');}
  catch{say('Copy this and send it: '+inviteText(link));}
 }
-let createdLink='';
-$('textInvite').onclick=()=>void sendInvite(createdLink,'inviteSent');
-$('createdGo').onclick=()=>{for(const id of SCREENS)$(id).hidden=true;$('app').hidden=false;map.invalidateSize();showTools(null);};
 // ---- Demo: a made-up party on this phone only. Nothing is read from or written to Firebase. ----
 let demoTimer=null;
 const DEMO=[['demo-1','Sam (demo)',0.002,-0.004,'NE'],['demo-2','Riley (demo)',-0.0025,0.003,'W'],['demo-3','Jordan (demo)',0.003,0.004,'S']];
@@ -879,7 +945,7 @@ function startDemo(){
  if(joined)return;
  mode='demo';group=null;locations={};
  showTools(null);joined=true;for(const id of SCREENS)$(id).hidden=true;$('app').hidden=false;
- $('groupLabel').textContent='Demo party';$('groupLabel').hidden=false;$('groupTool').hidden=true;$('demoBar').hidden=false;$('notice').hidden=true;
+ $('groupLabel').disabled=true;$('groupLabel').textContent='Demo party';$('groupLabel').hidden=false;$('groupTool').hidden=true;$('demoBar').hidden=false;$('notice').hidden=true;
  $('logout').querySelector('span').textContent='Exit demo';
  map.setView([48,-116.85],15);requestAnimationFrame(()=>map.invalidateSize());
  connection();updateSharing();status('');
@@ -920,12 +986,7 @@ $('createForm').addEventListener('submit',async e=>{
    }catch(err){if(!isDenied(err)||attempt>=2)throw err;}
   }
   myName.set(me);
-  enterGroup({g,name:groupName,me});
-  // Offer the text-the-invite button (and the password to read aloud) before the map. The group is already remembered on this phone.
-  createdLink=inviteLink(key);
-  $('createdName').textContent=groupName;$('createdOther').open=false;$('inviteSent').textContent='';
-  $('createdPass').replaceChildren(...key.split('-').map((part,n,all)=>{const span=document.createElement('span');span.textContent=part+(n<all.length-1?'-':'');return span;}));
-  showScreen('created');
+  enterGroup({g,name:groupName,me},true);
  }catch(err){groupError('createError',err,"Couldn't start the group. Try again.");}
  finally{busy=false;$('createGo').disabled=false;updateSharing();}
 });
@@ -994,7 +1055,7 @@ $('codeForm').addEventListener('submit',async e=>{
   return;
  }
  if(/^(?:https?:\/\/)?(?:www\.)?huntlinq\.com(?:\/(?:index\.html|offline\.html)?)?(?:\?[^#]*)?$/i.test(typed)||typed===location.origin+location.pathname){
-  $('codeError').textContent="That’s the HuntLinq homepage. Ask your friend to tap Text the invite and send you their group link.";
+  $('codeError').textContent="That’s the HuntLinq homepage. Ask your friend to tap Invite friends and send you their group link.";
   return;
  }
  const code=cleanCode(typed), pass=asGroupPassword(typed);
@@ -1029,11 +1090,13 @@ function enterGroup(saved,showInvite=false){
   showUnlock(sharingToResume()?'You were sharing when HuntLinq closed. Sharing is paused until you enter the group password.':'');
   return;
  }
- $('groupLabel').textContent=group.name;$('groupLabel').hidden=false;$('groupTool').hidden=false;
+ $('groupLabel').disabled=false;$('groupLabel').textContent=group.name;$('groupLabel').hidden=false;$('groupTool').hidden=false;
  groupInfo=null;roster={};rosterKey='';
+ $('memberList').replaceChildren();$('shareInvite').disabled=true;$('passBox').hidden=true;
+ $('inviteHeading').textContent=group.name;$('partyHint').textContent='';$('partyMapHint').textContent='';
  openMap();
  subscribeGroup();
- if(showInvite)showTools('groupTool');
+ if(showInvite){$('hostActions').hidden=false;showTools('groupTool');}
  if(local.get('huntlinkPendingStop')===uid)void stopSharing();
  else if(sharingToResume())offerResume();
  else local.clear('huntlinkSharing');
@@ -1049,6 +1112,7 @@ $('resumeStop').onclick=()=>{$('resumeCard').hidden=true;void stopSharing();};
 $('joinedShare').onclick=()=>{$('joinedCard').hidden=true;if(!sharing)startSharing();};
 $('joinedClose').onclick=()=>{$('joinedCard').hidden=true;};
 function unsubscribeGroup(){for(const u of groupSubs)u();groupSubs=[];}
+let memberTimer;
 function subscribeGroup(){
  unsubscribeGroup();
  const g=group.g;
@@ -1062,8 +1126,20 @@ function subscribeGroup(){
  },e=>groupLost(g,e)));
  groupSubs.push(onValue(ref(db,'groups/'+g+'/members'),s=>{
   if(group?.g!==g)return;
+  const previous=roster;
   roster=s.val()||{};
   if(uid&&!roster[uid]){groupLost(g);return;}
+  // The initial snapshot contains existing members, including after a reload.
+  if(previous[uid]){
+   const added=Object.keys(roster).filter(id=>id!==uid&&!previous[id]);
+   if(added.length){
+    $('inviteStatus').textContent='';
+    $('memberNotice').textContent=(added.length===1?roster[added[0]].name:added.length+' hunters')+' joined your group.';
+    $('memberNotice').hidden=false;
+    clearTimeout(memberTimer);
+    memberTimer=setTimeout(()=>{$('memberNotice').hidden=true;},5000);
+   }
+  }
   renderRoster();syncLeaderSubs();renderLeaderTools();render();
  },e=>groupLost(g,e)));
 }
@@ -1078,6 +1154,7 @@ function groupLost(g,e){
 function closeGroup(){
  joined=false;haveSnapshot=false;stopLocally();map.removeLayer(publicLand);
  if(unsubscribe)unsubscribe();unsubscribe=null;unsubscribeGroup();
+ clearTimeout(memberTimer);$('memberNotice').hidden=true;
  locations={};roster={};groupInfo=null;rosterKey='';qrFor='';lastCache='';
  for(const marker of markers.values())marker.remove();
  markers.clear();$('friends').replaceChildren();$('memberList').replaceChildren();$('qr').replaceChildren();
@@ -1116,7 +1193,7 @@ function drawQR(text){
  const box=$('qr');box.replaceChildren();
  if(typeof qrcode!=='function')return;
  const qr=qrcode(0,'M');qr.addData(text);qr.make();
- const n=qr.getModuleCount(),m=3,ns='http://www.w3.org/2000/svg';
+ const n=qr.getModuleCount(),m=4,ns='http://www.w3.org/2000/svg';
  const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 '+(n+m*2)+' '+(n+m*2));svg.setAttribute('shape-rendering','crispEdges');svg.setAttribute('aria-hidden','true');
  let d='';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))d+='M'+(c+m)+' '+(r+m)+'h1v1h-1z';
  const path=document.createElementNS(ns,'path');path.setAttribute('d',d);path.setAttribute('fill','#000');svg.append(path);box.append(svg);
@@ -1125,15 +1202,35 @@ const isLeader=()=>mode==='group'&&roster[uid]?.role==='leader';
 function renderInvite(){
  const info=groupInfo;if(mode!=='group'||!info||!info.invite)return;
  const link=inviteLink(info.invite);
- $('inviteHeading').textContent='Invite to '+info.name;
- if($('inviteLink').value!==link)$('inviteLink').value=link;
- drawQR(link);
- $('passBox').hidden=!isGroupPassword(info.invite);if(isGroupPassword(info.invite)&&$('groupPass').textContent!==info.invite)$('groupPass').replaceChildren(...info.invite.split('-').map((part,n,all)=>{const span=document.createElement('span');span.textContent=part+(n<all.length-1?'-':'');return span;}));
+ $('shareInvite').disabled=false;
+ $('passBox').hidden=false;
+ if($('inviteLink').value!==link){
+  $('copyStatus').textContent='';$('inviteStatus').textContent='';
+  $('inviteLink').value=link;
+  $('qr').replaceChildren();qrFor='';
+ }
+ $('qrBlock').hidden=typeof qrcode!=='function';
+ if($('passBox').open)drawQR(link);
+ $('passwordFallback').hidden=!isGroupPassword(info.invite);if(isGroupPassword(info.invite)&&$('groupPass').textContent!==info.invite)$('groupPass').replaceChildren(...info.invite.split('-').map((part,n,all)=>{const span=document.createElement('span');span.textContent=part+(n<all.length-1?'-':'');return span;}));
  const live=Number(info.codeExp)>serverNow()&&!!info.code;
+ if(!live&&!$('copyCode').hidden)$('copyStatus').textContent='';
  $('inviteCode').textContent=live?prettyCode(info.code):'';
- $('copyCode').hidden=!live;$('newCode').hidden=!isLeader();
+ $('copyCode').hidden=!live;$('newCode').hidden=live||!isLeader();
+ $('codeHelp').textContent=live?'Enter in Join a group · expires '+new Date(info.codeExp).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Short code unavailable. Use the link or QR code.';
 
  $('inviteHint').textContent=info.approval?'New people wait for a leader to let them in.':(isGroupPassword(info.invite)?'Anyone with the invite can join. Only send it to your party.':'Anyone with the link can join. Only send it to your party.');
+}
+$('passBox').ontoggle=()=>{
+ $('copyStatus').textContent='';
+ if($('passBox').open)renderInvite();
+};
+function emptyParty(){
+ const others=Object.keys(roster).filter(id=>id!==uid);
+ if(!roster[uid])return 'Loading group…';
+ if(!others.length)return 'Invite friends to see your party here.';
+ if(!connected)return 'Offline. Waiting for group updates.';
+ if(others.length===1)return String(roster[others[0]].name)+' is in. Their location appears when they start sharing.';
+ return 'Friends appear on the map when they start sharing.';
 }
 let rosterKey='';
 function renderRoster(){
@@ -1142,6 +1239,8 @@ function renderRoster(){
  const state=id=>{if(id===uid)return sharing?'Sharing':'Not sharing';const p=locations[id];if(!p||!Number.isFinite(p.updatedAt)||fixAge(p)*1000>KEEP)return 'Not sharing';return connected&&receivedAge(p)*1000<=ACTIVE?'Sharing':'Last spot';};
  const key=JSON.stringify([uid,isLeader(),rows.map(([id,m])=>[id,m.name,m.role,state(id)])]);
  if(key===rosterKey)return;rosterKey=key;
+ const title=group?.name||'Your group';
+ $('inviteHeading').textContent=rows.length===1&&group?"You're ready, "+group.me+"!":title+(rows.length?' · '+rows.length+' hunters':'');
  const list=$('memberList');list.replaceChildren();
  for(const [id,m] of rows){
   const li=document.createElement('li');li.dataset.id=id;
@@ -1156,22 +1255,23 @@ function renderRoster(){
  renderInvite();
 }
 $('shareInvite').onclick=()=>{if(groupInfo?.invite)void sendInvite(inviteLink(groupInfo.invite),'inviteStatus');};
+$('copyLink').onclick=()=>{if(groupInfo?.invite)void copyText(inviteLink(groupInfo.invite),'Invite link copied.');};
 async function copyText(text,done){
- try{await navigator.clipboard.writeText(text);$('inviteStatus').textContent=done;}
- catch{$('inviteStatus').textContent='Copy this and send it: '+text;}
+ try{await navigator.clipboard.writeText(text);$('copyStatus').textContent=done;}
+ catch{$('copyStatus').textContent='Copy this and send it: '+text;}
 }
-$('copyCode').onclick=()=>{if(groupInfo?.code)void copyText(prettyCode(groupInfo.code),'Code '+prettyCode(groupInfo.code)+' copied.');};
+$('copyCode').onclick=()=>{if(groupInfo?.code&&groupInfo.codeExp>serverNow())void copyText(prettyCode(groupInfo.code),'Code copied.');else renderInvite();};
 $('newCode').onclick=async()=>{
  if(!groupInfo||!isLeader())return;
- $('newCode').disabled=true;$('inviteStatus').textContent='Making a new code…';
+ $('newCode').disabled=true;$('copyStatus').textContent='Making a new code…';
  try{
   for(let attempt=0;;attempt++){
    const code=randomCode(), exp=serverNow()+CODE_LIFE, paths={['codes/'+code]:{k:groupInfo.invite,exp},['groups/'+group.g+'/info/code']:code,['groups/'+group.g+'/info/codeExp']:exp};
    if(groupInfo.code&&groupInfo.code!==code)paths['codes/'+groupInfo.code]=null;
-   try{await withTimeout(update(ref(db),paths));$('inviteStatus').textContent='New code '+prettyCode(code)+' is ready. The old code no longer works.';break;}
+   try{await withTimeout(update(ref(db),paths));$('copyStatus').textContent='New code ready.';break;}
    catch(e){if(!isDenied(e)||attempt>=2)throw e;}
   }
- }catch(e){$('inviteStatus').textContent=isDenied(e)?'Only group leaders can make a new code.':"Couldn't make a new code. Check your signal.";}
+ }catch(e){$('copyStatus').textContent=isDenied(e)?'Only group leaders can make a new code.':"Couldn't make a new code. Check your signal.";}
  finally{$('newCode').disabled=false;}
 };
 // ---- Waiting for a leader to approve a join request ----

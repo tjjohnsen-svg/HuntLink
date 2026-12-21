@@ -56,15 +56,15 @@ const openGroupPanel=async u=>{if(await u.page.locator('#groupPanel').isHidden()
 const openHunters=async u=>{if(await u.page.locator('#friends').isHidden())await u.page.click('#huntersTool');};
 const closeTools=async u=>{for(const t of ['#groupTool','#huntersTool'])if((await u.page.locator(t).getAttribute('aria-expanded'))==='true')await u.page.click(t);};
 // Hunt Assistant: type a question, return the sheet text, close it again.
-const askHunt=async(u,q)=>{await closeTools(u);if(await u.page.locator('#askSheet').isHidden()){await u.page.click('#moreTool');await u.page.click('#askTool');}await u.page.fill('#askSheet input',q);await u.page.press('#askSheet input','Enter');await u.page.waitForTimeout(500);return u.page.evaluate(()=>document.getElementById('askSheet').innerText);};
+const askHunt=async(u,q)=>{await closeTools(u);if(await u.page.locator('#askSheet').isHidden()){await u.page.click('#moreTool');if(await u.page.isHidden('#askTool'))await u.page.click('#moreTools summary');await u.page.click('#askTool');}await u.page.fill('#askSheet input',q);await u.page.press('#askSheet input','Enter');await u.page.waitForTimeout(500);return u.page.evaluate(()=>document.getElementById('askSheet').innerText);};
 const closeHunt=async u=>{if(await u.page.locator('#askSheet').isVisible())await u.page.click('#askSheet .ask-heading button:last-child');};
 
 
 const before=JSON.stringify(await db(''));
 // 1. First visit: one line on how groups work, Create, Join, Demo.
 const A=await user('leader',{latitude:45.0,longitude:-115.0,accuracy:8});
-ok((await txt(A,'#howGroups')).includes('creates a group and gets a group password'),'Start explains how groups work in one line');
-ok((await txt(A,'#startGroup'))==='Create a group' && (await txt(A,'#joinWithCode'))==='Join a group' && (await txt(A,'#startDemo'))==='See a demo','Start offers Create a group, Join a group and See a demo');
+ok((await txt(A,'#howGroups')).includes('invite link, code or group password'),'Start explains how groups work in one line');
+ok((await txt(A,'#startGroup'))==='Start a group' && (await txt(A,'#joinWithCode'))==='Join a group' && (await txt(A,'#startDemo'))==='See a demo','Start offers Start a group, Join a group and See a demo');
 await shot(A,'01-start');
 
 // 2. Demo: map with a made-up party, without a password, writing nothing.
@@ -75,7 +75,7 @@ await openHunters(A);
 ok((await txt(A,'#friends')).includes('Sam (demo)') && (await txt(A,'#whoSeesText')).includes('Nobody can see you'),'demo lists made-up hunters and says nobody can see you');
 await shot(A,'02-demo-map');
 await closeTools(A); await A.page.click('#share');
-ok((await txt(A,'#status')).includes('Sharing is off in the demo'),'Start sharing in the demo explains it is off');
+ok((await txt(A,'#status')).includes('Demo · sharing off'),'Start sharing in the demo explains it is off');
 await A.page.waitForTimeout(6000);
 ok(JSON.stringify(await db(''))===before,'the demo wrote nothing to the database');
 ok(!(await A.page.evaluate(()=>localStorage.getItem('huntlinkLastKnown'))),'the demo saves no hunter spots on the phone');
@@ -85,15 +85,15 @@ await closeHunt(A);
 await A.page.click('#exitDemo'); await A.page.waitForURL(/offline\.html/,{timeout:10000});
 ok(true,'Exit demo returns to the map');
 
-// 3. Create a group: the password is shown once with a copy button.
+// 3. Create a group: the password stays under Other ways to invite.
 await A.page.click('#startGroupLink'); await A.page.waitForSelector('#create:not([hidden])');
 await A.page.fill('#createName','Leader');
-await A.page.click('#createGo'); await A.page.waitForSelector('#created:not([hidden])',{timeout:15000});
-const password=(await A.page.locator('#createdPass').textContent()).trim();
+await A.page.click('#createGo'); await A.page.waitForSelector('#shareInvite:enabled',{timeout:15000});
+const password=(await A.page.locator('#groupPass').textContent()).trim();
 ok(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/.test(password),'a group password is generated: 20 letters and numbers in 4 groups');
-ok((await txt(A,'#created')).includes('Text the invite to your party')&&!(await visible(A,'#createdPass'))&&(await txt(A,'#createdOther')).includes('Other ways to invite'),'the invite screen says to text it, with the password folded away as the read-aloud fallback');
+ok((await txt(A,'#groupPanel')).includes('Invite friends')&&!(await visible(A,'#groupPass'))&&(await txt(A,'#passBox')).includes('Other ways to invite'),'the map offers Invite friends, with the password folded away as the read-aloud fallback');
 await shot(A,'03-group-password');
-await A.page.click('#createdGo'); await waitMap(A);
+await A.page.click('#hostLater'); await waitMap(A);
 await openGroupPanel(A);await A.page.click('#passBox summary');
 ok((await txt(A,'#groupPass')).replace(/\s/g,'')===password,'the Group panel shows the password again for inviting later');
 const alone=await askHunt(A,'Where is everyone?');
@@ -111,7 +111,7 @@ await B.page.waitForFunction(()=>document.getElementById('codeError').textConten
 ok(!(await txt(B,'#codeError')).includes('database rules'),'a wrong group password says the password is wrong, nothing about rules');
 await shot(B,'04-wrong-password');
 await B.page.fill('#codeInput',password.toLowerCase().replace(/-/g,' ')); await B.page.click('#codeGo');
-await B.page.waitForFunction(()=>document.getElementById('joinTitle').textContent.includes('invited'),null,{timeout:10000});
+await B.page.waitForFunction(()=>!document.getElementById('joinGo').disabled,null,{timeout:10000});
 ok((await txt(B,'#joinTitle')).includes("Leader's group"),'typing the password (any case, spaces) opens the join preview');
 await B.page.fill('#joinName','Member'); await B.page.click('#joinGo'); await waitMap(B);
 ok((await txt(B,'#groupLabel'))==="Leader's group",'second phone joins the group with the password');
@@ -148,7 +148,7 @@ await shot(D,'08-legacy-wrong-password');
 // 9. Fewest taps: a group name is optional.
 const E=await user('quick',{latitude:45.01,longitude:-115.01,accuracy:8});
 await E.page.click('#startGroup'); await E.page.fill('#createName','Quinn'); await E.page.click('#createGo');
-await E.page.waitForSelector('#created:not([hidden])',{timeout:15000});
-ok((await txt(E,'#createdName'))==="Quinn's group",'with only your name typed, the group is called "Quinn\'s group"');
+await E.page.waitForSelector('#shareInvite:enabled',{timeout:15000});
+ok((await txt(E,'#groupLabel'))==="Quinn's group",'with only your name typed, the group is called "Quinn\'s group"');
 log('FAILURES',fails,'· screenshots in',shotDir);
 await browser.close(); server.close(); process.exit(fails?1:0);

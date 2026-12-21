@@ -9,7 +9,7 @@ ok($('start').textContent.includes('No account needed')&&[...$('start').querySel
 $('startGroup').click();ok(!$('create').hidden&&$('start').hidden&&$('create').textContent.includes('Use any name you want'),'Create a group opens the create form with the name hint');
 ok(!$('groupNameInput')&&$('create').textContent.includes('Start a group')&&!$('create').textContent.includes('Group name'),'starting a group asks for a name only');
 $('create').querySelector('.back').click();ok((window.soloTo||[]).length===1,'Back goes to the map (the solo map), not a Start screen');
-ok($('textInvite').textContent==='Text the invite'&&$('createdPass').classList.contains('big')&&$('shareInvite').textContent==='Text the invite','the invite step has one big Text the invite button and the password in large type');
+ok($('shareInvite').textContent==='Invite friends'&&$('hostLater').textContent==='Maybe later','organizer can invite friends or defer on the map');
 ok($('joinTypeInstead')&&$('codeLegacy'),'a bad link can fall back to typing the password');
 $('joinWithCode').click();ok(!$('code').hidden&&$('codeInput').placeholder==='Paste an invite or enter a code','Join a group asks for the group password');
 $('codeInput').value='abc';$('codeForm').dispatchEvent(new Event('submit',{cancelable:true}));await flush();ok($('codeError').textContent.includes('ask your friend'),'a too-short password is caught before going online');
@@ -398,7 +398,7 @@ $('logout').click();await flush();ok(!localStorage.getItem('huntlinkLastKnown')&
 
  // The password is never on show, and extras are folded away.
  ok(!$('copyPass')&&!$('copyPass2'),'no Copy password buttons');
- ok($('createdOther').tagName==='DETAILS'&&!$('createdOther').open&&$('createdOther').contains($('createdPass'))&&$('createdOther').querySelector('summary').textContent==='Other ways to invite'&&!$('created').querySelector(':scope .card > .groupPass'),'after starting a group the password is folded under Other ways to invite');
+ ok($('passBox').contains($('qr'))&&$('passBox').contains($('copyCode'))&&$('passBox').contains($('copyLink')),'alternate invites folded under Other ways to invite');
  ok($('passBox').tagName==='DETAILS'&&$('passBox').contains($('groupPass'))&&$('passBox').querySelector('summary').textContent==='Other ways to invite','the Group panel folds the password the same way');
  ok($('moreTools').tagName==='DETAILS'&&!$('moreTools').open&&['askTool','offlineTool','shareFor','keepAwake'].every(id=>$('moreTools').contains($(id)))&&['logout','publicLandTool','helpTool'].every(id=>!$('moreTools').contains($(id))&&$('morePanel').contains($(id))),'More shows everyday items; Hunt Assistant, offline maps, auto-stop and keep-screen-on are folded under More tools');
  ok($('leaderTools').tagName==='DETAILS'&&$('leaderTools').querySelector('summary').textContent==='Manage group','leftover leader settings are folded under Manage group');
